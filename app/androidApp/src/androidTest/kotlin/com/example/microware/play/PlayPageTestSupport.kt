@@ -63,13 +63,13 @@ internal fun unresolvedGame() = Game(
 
 internal fun tapWinGame(): Game {
     val tag = LogicTag(0)
-    val untaggedWorld = World().addObject(
+    val world = World().addObject(
         Obj(
             offset = Offset(58f, 122f),
             sprite = Sprite.solid(12, 12, Palette.Yellow),
+            tags = setOf(tag),
         ),
     )
-    val world = untaggedWorld.assignLogicTag(untaggedWorld.objects.single().id, tag)
     return Game(
         world = world,
         logics = persistentListOf(Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Win))),
@@ -79,12 +79,9 @@ internal fun tapWinGame(): Game {
 internal fun survivalGame(escapeHazard: Boolean = true): Game {
     val hazardTag = LogicTag(0)
     val runnerTag = LogicTag(1)
-    val untaggedWorld = World()
-        .addObject(Obj(Offset.Zero, Sprite.solid(8, 8, Palette.Red)))
-        .addObject(Obj(Offset(16f, 0f), Sprite.solid(8, 8, Palette.Green)))
-    val world = untaggedWorld
-        .assignLogicTag(untaggedWorld.objects[0].id, hazardTag)
-        .assignLogicTag(untaggedWorld.objects[1].id, runnerTag)
+    val world = World()
+        .addObject(Obj(Offset.Zero, Sprite.solid(8, 8, Palette.Red), setOf(hazardTag)))
+        .addObject(Obj(Offset(16f, 0f), Sprite.solid(8, 8, Palette.Green), setOf(runnerTag)))
 
     return Game(
         world = world,

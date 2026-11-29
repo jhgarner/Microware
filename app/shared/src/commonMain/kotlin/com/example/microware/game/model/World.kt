@@ -3,8 +3,6 @@ package com.example.microware.game.model
 import androidx.compose.ui.geometry.Offset
 import com.example.microware.game.sprite.MaxSpriteHeight
 import com.example.microware.game.sprite.MaxSpriteWidth
-import com.example.microware.util.BiMap
-import com.example.microware.util.Id
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -14,7 +12,6 @@ const val WorldHeight = MaxSpriteHeight
 
 data class World(
     val objects: PersistentList<Obj> = persistentListOf(),
-    val logicTags: BiMap<LogicTag, Id> = BiMap(),
 ) {
     fun updateObject(newObj: Obj): World {
         return copy(
@@ -42,17 +39,7 @@ data class World(
         } ?: addObject(obj)
     }
 
-    fun logicTagsFor(objectId: Id): Set<LogicTag> = logicTags.flip()[objectId].orEmpty()
-
-    fun assignLogicTag(objectId: Id, tag: LogicTag): World =
-        copy(logicTags = logicTags.add(tag, objectId))
-
-    fun toggleLogicTag(objectId: Id, tag: LogicTag): World =
-        if (tag in logicTagsFor(objectId)) {
-            copy(logicTags = logicTags.remove(tag, objectId))
-        } else {
-            assignLogicTag(objectId, tag)
-        }
+    val usedTags: Set<LogicTag> get() = objects.flatMapTo(mutableSetOf()) { it.tags }
 
     fun clamped(obj: Obj): Obj {
         val maxX = (WorldWidth - obj.sprite.width).coerceAtLeast(0).toFloat()

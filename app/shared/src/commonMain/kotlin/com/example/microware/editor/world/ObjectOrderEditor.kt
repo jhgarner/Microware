@@ -84,11 +84,10 @@ internal fun ObjectOrderEditor(
                         world.copy(objects = mutTopFirst.reversed().toPersistentList())
                     }
                 },
-                ghost = { ObjectOrderCard(it, world) },
+                ghost = { ObjectOrderCard(it) },
             ) {
                 ObjectOrderCard(
                     obj = it,
-                    world = world,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(ObjectOrderCardHeight),
@@ -106,7 +105,6 @@ internal fun ObjectOrderEditor(
 @Composable
 private fun ObjectOrderCard(
     obj: Obj,
-    world: World,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -124,7 +122,7 @@ private fun ObjectOrderCard(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-                drawLogicTags(world.logicTagsFor(obj.id))
+                drawLogicTags(obj.tags)
             }
         }
         Canvas(Modifier.size(72.dp)) {

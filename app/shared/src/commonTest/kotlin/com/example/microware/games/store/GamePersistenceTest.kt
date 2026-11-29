@@ -77,7 +77,7 @@ class GamePersistenceTest {
 
         assertEquals(
             listOf(setOf(LogicTag(4)), emptySet()),
-            game.world.objects.map { game.world.logicTagsFor(it.id) },
+            game.world.objects.map { it.tags },
         )
         val logic = game.logics.single()
         assertEquals(
@@ -91,15 +91,12 @@ class GamePersistenceTest {
 
     @Test
     fun objectsAndFiltersKeepEveryTagWhenSaved() {
-        val obj = Obj(4, 4)
+        val obj = Obj(4, 4).toggleTag(LogicTag(1)).toggleTag(LogicTag(2))
         val both = TagFilter(LogicTag(1), LogicTag(2))
         val state = GameStoreState(
             games = persistentListOf(
                 Game(
-                    world = World()
-                        .addObject(obj)
-                        .assignLogicTag(obj.id, LogicTag(1))
-                        .assignLogicTag(obj.id, LogicTag(2)),
+                    world = World().addObject(obj),
                     logics = persistentListOf(
                         Logic(Trigger.Press(both), listOf(Action.Move(both, Direction.N, speed = 1))),
                     ),
@@ -112,7 +109,7 @@ class GamePersistenceTest {
 
         assertEquals(
             setOf(LogicTag(1), LogicTag(2)),
-            game.world.logicTagsFor(game.world.objects.single().id),
+            game.world.objects.single().tags,
         )
         assertEquals(Trigger.Press(both), game.logics.single().trigger)
         assertEquals(both, (game.logics.single().actions.single() as Action.Move).mover)

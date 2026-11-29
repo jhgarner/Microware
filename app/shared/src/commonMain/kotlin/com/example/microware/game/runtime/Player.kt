@@ -68,7 +68,7 @@ class Player(
             ObjectState(
                 bitmap = obj.sprite.bitmap,
                 offset = obj.offset,
-                tags = game.world.logicTagsFor(obj.id),
+                tags = obj.tags,
             )
         },
         random = random,

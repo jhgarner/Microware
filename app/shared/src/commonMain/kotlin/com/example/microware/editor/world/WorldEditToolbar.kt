@@ -104,9 +104,11 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
                         handler { world -> world.upsertObject(newObj) }
                     }
                 },
-                logicTags = world.logicTagsFor(obj.id),
+                logicTags = obj.tags,
                 onToggleLogicTag = { tag ->
-                    handler { world -> world.toggleLogicTag(obj.id, tag) }
+                    val newObj = obj.toggleTag(tag)
+                    setExpanded(Expanded.Editor(newObj, setExpanded))
+                    handler { world -> world.upsertObject(newObj) }
                 },
                 editorKey = obj.id,
                 spriteOffset = obj.offset,

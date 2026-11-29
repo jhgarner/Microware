@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.model.Logic
+import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
 import com.example.microware.game.sprite.SpriteCodec
 import com.example.microware.game.sprite.StoredSprite
@@ -52,6 +53,7 @@ private data class StoredObj(
     val width: Int? = null,
     val height: Int? = null,
     val pixels: List<Int>? = null,
+    val tags: Set<Int> = emptySet(),
 )
 
 private val libraryJson = Json { ignoreUnknownKeys = true }
@@ -94,6 +96,7 @@ private fun Obj.toStoredObj(): StoredObj = StoredObj(
     offsetX = offset.x,
     offsetY = offset.y,
     sprite = SpriteCodec.encode(sprite),
+    tags = tags.map(LogicTag::tag).toSet(),
 )
 
 private fun StoredObj.toObj(): Obj? {
@@ -101,6 +104,7 @@ private fun StoredObj.toObj(): Obj? {
     return Obj(
         offset = Offset(offsetX, offsetY),
         sprite = decodedSprite,
+        tags = tags.map(::LogicTag).toSet(),
     )
 }
 

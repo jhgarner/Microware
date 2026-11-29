@@ -15,11 +15,6 @@ import com.example.microware.game.model.World
 import com.example.microware.game.sprite.SpriteCodec
 import com.example.microware.game.sprite.StoredSprite
 import com.example.microware.platform.AppStorage
-import com.example.microware.util.BiMap
-import com.example.microware.util.Id
-import com.example.microware.util.Identifiable
-import com.example.microware.util.Mut
-import com.example.microware.util.set
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.Serializable
@@ -146,33 +141,25 @@ private fun StoredGame.toGame(): Game = Game(
 )
 
 private fun World.toStoredWorld(): GameStoredWorld = GameStoredWorld(
-    objects = objects.map { it.toStoredObj(logicTags) },
+    objects = objects.map(Obj::toStoredObj),
 )
 
-private fun GameStoredWorld.toWorld(): World {
-    val logicTags = Mut(BiMap<LogicTag, Id>())
-    return World(
-        objects = objects.map { it.toObj(logicTags) }.toPersistentList(),
-        logicTags = logicTags.value,
-    )
-}
+private fun GameStoredWorld.toWorld(): World = World(
+    objects = objects.map(GameStoredObj::toObj).toPersistentList(),
+)
 
-private fun Obj.toStoredObj(tags: BiMap<LogicTag, Id>): GameStoredObj = GameStoredObj(
+private fun Obj.toStoredObj(): GameStoredObj = GameStoredObj(
     offsetX = offset.x,
     offsetY = offset.y,
     sprite = SpriteCodec.encode(sprite),
-    tags = tags.flip()[id].orEmpty().toStoredTags(),
+    tags = tags.toStoredTags(),
 )
 
-private fun GameStoredObj.toObj(tags: Mut<BiMap<LogicTag, Id>>): Obj {
-    val id = Identifiable.nextId()
-    storedTags(this.tags, tag).forEach { tags[it] = id }
-    return Obj(
-        id = id,
-        offset = Offset(offsetX, offsetY),
-        sprite = SpriteCodec.decode(sprite),
-    )
-}
+private fun GameStoredObj.toObj(): Obj = Obj(
+    offset = Offset(offsetX, offsetY),
+    sprite = SpriteCodec.decode(sprite),
+    tags = storedTags(tags, tag),
+)
 
 internal fun Logic.toStoredLogic(): GameStoredLogic = GameStoredLogic(
     trigger = trigger.toStoredTrigger(),

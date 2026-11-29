@@ -2,7 +2,6 @@ package com.example.microware.game.model
 
 import com.example.microware.core.Model
 import com.example.microware.game.sprite.Sprite.Companion.load
-import com.example.microware.util.BiMap
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.Identifiable.Companion.nextId
@@ -29,7 +28,7 @@ data class Game(
                 Model.Obj(
                     offset = it.offset.toModel(),
                     sprite = it.sprite.toModel(),
-                    tags = world.logicTagsFor(it.id).map(LogicTag::tag).toSet(),
+                    tags = it.tags.map(LogicTag::tag).toSet(),
                 )
             },
         ),
@@ -37,18 +36,15 @@ data class Game(
     )
 }
 
-fun Model.Game.fromModel(): Game {
-    var logicTags = BiMap<LogicTag, Id>()
-    val objects = world.objects.map { obj ->
-        val id = nextId()
-        obj.tags.forEach { logicTags = logicTags.add(LogicTag(it), id) }
-        Obj(offset = obj.offset.toUi(), sprite = obj.sprite.load(), id = id)
-    }
-    return Game(
-        world = World(
-            objects = objects.toPersistentList(),
-            logicTags = logicTags,
-        ),
-        logics = logics.map { it.toUi() }.toPersistentList(),
-    )
-}
+fun Model.Game.fromModel(): Game = Game(
+    world = World(
+        objects = world.objects.map { obj ->
+            Obj(
+                offset = obj.offset.toUi(),
+                sprite = obj.sprite.load(),
+                tags = obj.tags.map(::LogicTag).toSet(),
+            )
+        }.toPersistentList(),
+    ),
+    logics = logics.map { it.toUi() }.toPersistentList(),
+)
