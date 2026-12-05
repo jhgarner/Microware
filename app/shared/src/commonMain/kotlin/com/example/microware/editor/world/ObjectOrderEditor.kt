@@ -1,8 +1,6 @@
 package com.example.microware.editor.world
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +23,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.example.microware.Palette
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
@@ -36,12 +32,11 @@ import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.icons.drawLogicTags
 import com.example.microware.ui.layout.insets
-import kotlinx.collections.immutable.toPersistentList
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.toPersistentList
 
 private val ObjectOrderCardHeight = 88.dp
-private val ObjectOrderCardShape = RoundedCornerShape(8.dp)
 
 private object ObjectOrderGridSource
 
@@ -84,7 +79,7 @@ internal fun ObjectOrderEditor(
                         world.copy(objects = mutTopFirst.reversed().toPersistentList())
                     }
                 },
-                ghost = { ObjectOrderCard(it) },
+                showsGhost = true,
             ) {
                 ObjectOrderCard(
                     obj = it,
@@ -110,8 +105,6 @@ private fun ObjectOrderCard(
     Row(
         modifier = modifier
             .fillMaxSize()
-            .background(Palette.OffWhite.color)
-            .border(2.dp, Palette.DarkGray.color, ObjectOrderCardShape)
 //            .padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics { contentDescription = "Reorder object" },
         verticalAlignment = Alignment.CenterVertically,

@@ -103,11 +103,14 @@ private val addedColumns = listOf(
     Tables.Action.moveToTargetParameter,
     Tables.Action.moveWithinMoverParameter,
     Tables.Action.moveWithinTargetParameter,
+    Tables.Obj.shelved,
+    Tables.Trigger.shelved,
 )
 
 /**
- * Databases that predate collision counts and action parameters gain their columns. Existing
- * collisions need one object and existing actions keep selecting by tag.
+ * Databases that predate collision counts, action parameters and game libraries gain their
+ * columns. Existing collisions need one object, existing actions keep selecting by tag and
+ * existing objects and logic belong to their game rather than its library.
  */
 internal fun migrateAddedColumns() {
     transaction {

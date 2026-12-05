@@ -14,6 +14,7 @@ import kotlinx.serialization.Transient
 data class Game(
     val world: World,
     val logics: PersistentList<Logic>,
+    val library: GameLibrary = GameLibrary(),
     val dbId: Long? = null,
     @Transient
     override val id: Id = nextId(),
@@ -24,27 +25,33 @@ data class Game(
     fun toModel(): Model.Game = Model.Game(
         id = dbId,
         world = Model.World(
-            objects = world.objects.map {
-                Model.Obj(
-                    offset = it.offset.toModel(),
-                    sprite = it.sprite.toModel(),
-                    tags = it.tags.map(LogicTag::tag).toSet(),
-                )
-            },
+            objects = world.objects.map { it.toModel() },
         ),
         logics = logics.map { it.toModel() },
+        library = Model.Library(
+            objects = library.objects.map { it.toModel() },
+            logics = library.logics.map { it.toModel() },
+        ),
     )
 }
 
 fun Model.Game.fromModel(): Game = Game(
-    world = World(
-        objects = world.objects.map { obj ->
-            Obj(
-                offset = obj.offset.toUi(),
-                sprite = obj.sprite.load(),
-                tags = obj.tags.map(::LogicTag).toSet(),
-            )
-        }.toPersistentList(),
-    ),
+    world = World(objects = world.objects.map { it.toUi() }.toPersistentList()),
     logics = logics.map { it.toUi() }.toPersistentList(),
+    library = GameLibrary(
+        objects = library.objects.map { it.toUi() }.toPersistentList(),
+        logics = library.logics.map { it.toUi() }.toPersistentList(),
+    ),
+)
+
+private fun Obj.toModel(): Model.Obj = Model.Obj(
+    offset = offset.toModel(),
+    sprite = sprite.toModel(),
+    tags = tags.map(LogicTag::tag).toSet(),
+)
+
+private fun Model.Obj.toUi(): Obj = Obj(
+    offset = offset.toUi(),
+    sprite = sprite.load(),
+    tags = tags.map(::LogicTag).toSet(),
 )

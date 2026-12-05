@@ -3,7 +3,6 @@ package com.example.microware.games
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -13,21 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.example.microware.Palette
 import com.example.microware.game.events.GamesEvent
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.World
@@ -44,7 +39,6 @@ import com.example.microware.ui.components.HandleType
 import com.example.microware.ui.components.Scrim
 import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.components.TrashHandle
-import com.example.microware.ui.components.drawBorder
 import com.example.microware.ui.components.originatesFromGrid
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.DragSource
@@ -54,9 +48,9 @@ import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Id
-import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.persistentListOf
 
 private object GamesTrashDragSource
 
@@ -111,7 +105,8 @@ internal fun BoxWithConstraintsScope.GamesPage(
                         handler { it.addingAt(targetIndex, restoredGame) }
                     },
                     itemSize = DpSize(128.dp, 256.dp),
-                    ghost = { Box(Modifier.alpha(ghostAlpha)) { GamePreview(it) } },
+                    showsGhost = true,
+                    ghostAlpha = ghostAlpha,
                     preview = { GamePreview(it) },
                 )
             }
@@ -209,12 +204,7 @@ private fun GamesTrashPanel(
 
 @Composable
 private fun GamePreview(game: Game) {
-    Canvas(
-        modifier = Modifier.fillMaxSize()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Palette.OffWhite.color)
-            .drawBorder(Palette.DarkGray.color),
-    ) {
+    Canvas(Modifier.fillMaxSize()) {
         val world = game.world
         val scale = min(
             size.width / WorldWidth,

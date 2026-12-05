@@ -3,9 +3,6 @@ package com.example.microware.editor.world
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.example.microware.editor.ExpandedSide
 import com.example.microware.editor.Toolbar
@@ -13,15 +10,12 @@ import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
-import com.example.microware.library.loadObjLibrary
-import com.example.microware.library.saveObjLibrary
+import com.example.microware.library.Library
 import com.example.microware.ui.components.HandleEdge
 import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
 
-private var library by mutableStateOf(loadObjLibrary())
 private object ObjectTrashGridSource
-private object ObjectLibraryGridSource
 
 private sealed interface Expanded {
     fun edge(): ExpandedSide<ObjUpdater>
@@ -55,6 +49,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
     dragTarget: DragTarget<Obj>,
     dragSource: DragSource<Obj>?,
     world: World,
+    library: Library<Obj>,
     handler: (WorldEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
 ) {
@@ -62,7 +57,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
         dragTarget = dragTarget,
         dragSource = dragSource,
         willBeDeleted = { willBeDeleted.value = it },
-        onLibraryDrop = { library = library.add(it); saveObjLibrary(library) },
+        library = library,
         fromEdge = Expanded::fromEdge,
         dropOnEditor = Expanded::Editor,
         expandToEdge = { it.edge() },
@@ -112,14 +107,6 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
                 },
                 editorKey = obj.id,
                 spriteOffset = obj.offset,
-            )
-        },
-        libraryPanel = {
-            ObjectTable(
-                items = library.items,
-                dragSource = it,
-                dragTarget = dragTarget,
-                sourceId = ObjectLibraryGridSource,
             )
         },
     )

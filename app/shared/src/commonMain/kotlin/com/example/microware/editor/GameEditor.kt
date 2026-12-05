@@ -28,14 +28,20 @@ import com.example.microware.Palette
 import com.example.microware.editor.logic.LogicEditToolbar
 import com.example.microware.editor.logic.LogicEditorContent
 import com.example.microware.editor.logic.LogicEditorPage
+import com.example.microware.editor.logic.LogicLook
 import com.example.microware.editor.logic.rememberLogicEditorState
+import com.example.microware.editor.world.ObjectLook
 import com.example.microware.editor.world.ObjectOrderEditor
 import com.example.microware.editor.world.WorldEditToolbar
 import com.example.microware.editor.world.WorldEditorContent
 import com.example.microware.editor.world.rememberWorldEditorState
 import com.example.microware.game.events.GameEvents
+import com.example.microware.game.events.LibraryEvent
 import com.example.microware.game.model.Game
 import com.example.microware.game.runtime.Player
+import com.example.microware.library.GlobalLogics
+import com.example.microware.library.GlobalObjects
+import com.example.microware.library.Library
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.ButtonHandle
 import com.example.microware.ui.components.HandleType
@@ -203,6 +209,12 @@ fun BoxWithConstraintsScope.GameEditor(
                 dragTarget = worldEditorState.dragController,
                 willBeDeleted = worldEditorState.mutableWillBeDeleted,
                 world = game.world,
+                library = Library(
+                    local = game.library.objects,
+                    saveLocal = { objects -> handler(LibraryEvent { it.copy(objects = objects) }) },
+                    global = GlobalObjects,
+                    look = ObjectLook,
+                ),
                 handler = handler,
                 dragSource = when (toolbarPage) {
                     GameEditorPage.World -> worldEditorState.dragController
@@ -214,6 +226,12 @@ fun BoxWithConstraintsScope.GameEditor(
                 dragController = logicEditorState.dragController,
                 willBeDeleted = logicEditorState.willBeDeleted,
                 usedTags = game.world.usedTags,
+                library = Library(
+                    local = game.library.logics,
+                    saveLocal = { logics -> handler(LibraryEvent { it.copy(logics = logics) }) },
+                    global = GlobalLogics,
+                    look = LogicLook,
+                ),
                 handler = handler,
             )
 

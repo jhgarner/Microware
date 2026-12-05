@@ -3,6 +3,7 @@ package com.example.microware.games.store
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
+import com.example.microware.game.model.GameLibrary
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
@@ -113,6 +114,30 @@ class GamePersistenceTest {
         )
         assertEquals(Trigger.Press(both), game.logics.single().trigger)
         assertEquals(both, (game.logics.single().actions.single() as Action.Move).mover)
+    }
+
+    @Test
+    fun gamesKeepTheirLibraryWhenSaved() {
+        val library = GameLibrary(
+            objects = persistentListOf(Obj(2, 2).toggleTag(LogicTag(3))),
+            logics = persistentListOf(Logic(Trigger.Start, listOf(Action.Win))),
+        )
+        val state = GameStoreState(games = persistentListOf(Game(World(), persistentListOf(), library)))
+
+        val encoded = Json.encodeToString(state.toStoredGames())
+        val saved = Json.decodeFromString<StoredGames>(encoded).toState().games.single().library
+
+        assertEquals(listOf(setOf(LogicTag(3))), saved.objects.map { it.tags })
+        assertEquals(library.logics.map { it.trigger to it.actions }, saved.logics.map { it.trigger to it.actions })
+    }
+
+    @Test
+    fun gamesSavedBeforeLibrariesLoadWithAnEmptyLibrary() {
+        val saved = """{"version":1,"games":[{"dbId":null,"world":{"objects":[]},"logics":[]}]}"""
+
+        val game = Json.decodeFromString<StoredGames>(saved).toState().games.single()
+
+        assertEquals(GameLibrary(), game.library)
     }
 
     @Test

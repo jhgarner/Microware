@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.example.microware.editor.ExpandedSide
 import com.example.microware.editor.Toolbar
 import com.example.microware.editor.logic.ExpandedLogic.Editor
@@ -14,15 +11,12 @@ import com.example.microware.game.events.LogicEvent
 import com.example.microware.game.events.LogicsEvent
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
-import com.example.microware.library.loadLogicLibrary
-import com.example.microware.library.saveLogicLibrary
+import com.example.microware.library.Library
 import com.example.microware.ui.components.HandleEdge
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.util.Id
 import com.example.microware.util.byId
 import com.example.microware.util.upserting
-
-private var library by mutableStateOf(loadLogicLibrary())
 
 private sealed interface ExpandedLogic {
     fun edge(): ExpandedSide<LogicBuildHandler>
@@ -44,6 +38,7 @@ private sealed interface ExpandedLogic {
 internal fun BoxWithConstraintsScope.LogicEditToolbar(
     dragController: DragController<Logic>,
     usedTags: Set<LogicTag>,
+    library: Library<Logic>,
     handler: (LogicsEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
 ) {
@@ -86,7 +81,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
         dragTarget = dragController,
         dragSource = dragController,
         willBeDeleted = { willBeDeleted.value = it },
-        onLibraryDrop = { library = library.add(it); saveLogicLibrary(library) },
+        library = library,
         trashSourceId = LogicTrashDragSource,
         fromEdge = ::fromEdge,
         dropOnEditor = { logic, setExpanded ->
@@ -108,15 +103,6 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
                 usedTags = usedTags,
                 handler = it,
             )
-        },
-        libraryPanel = {
-            BoxWithConstraints {
-                LogicTable(
-                    items = library.items,
-                    dragController = dragController,
-                    sourceId = LogicLibraryDragSource,
-                )
-            }
         },
     )
 }

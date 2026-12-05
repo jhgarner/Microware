@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.gestures.Offer
@@ -51,6 +53,8 @@ fun <T, Data> BoxWithConstraintsScope.DrawerWithHandle(
     hiddenSlide: Int = 16,
     state: DrawerHandleState<T, Data>?,
     setExpanded: (HandleEdge?) -> Unit,
+    fullScreen: Boolean = false,
+    contentPadding: Dp = 12.dp,
     drawerContent: @Composable (Data) -> Unit,
 ) {
     val drawerState = when (state) {
@@ -74,8 +78,10 @@ fun <T, Data> BoxWithConstraintsScope.DrawerWithHandle(
         HandleEdge.Bottom -> Offset(0f, -maxHeight.toPx() - HandleSize.toPx())
         null -> Offset.Zero
     }
+    val fleeing = if (drawerState is DrawerButtonState.Expanded) Offset.Zero else fleeingTarget
+    val pushed = if (fullScreen) handleType.edge.pushedOffscreen() else Offset.Zero
     val fleeingAnimation = animateOffsetAsState(
-        targetValue = if (drawerState !is DrawerButtonState.Expanded) fleeingTarget else Offset.Zero,
+        targetValue = fleeing + pushed,
         animationSpec = tween(durationMillis = 180)
     )
 
@@ -84,6 +90,8 @@ fun <T, Data> BoxWithConstraintsScope.DrawerWithHandle(
         state = if (state is DrawerHandleState.Expanded && state.data != null) {
             DrawerState(state.data)
         } else null,
+        fullScreen = fullScreen,
+        contentPadding = contentPadding,
     ) {
         drawerContent(it)
     }
@@ -113,4 +121,15 @@ fun <T, Data> BoxWithConstraintsScope.DrawerWithHandle(
                     })
             }
     )
+}
+
+/** Where an open drawer's handle goes when the drawer grows over it. */
+@Composable
+private fun HandleEdge.pushedOffscreen(): Offset {
+    val distance = openHandleSize().toPx()
+    return when (this) {
+        HandleEdge.Left -> Offset(distance, 0f)
+        HandleEdge.Right -> Offset(-distance, 0f)
+        HandleEdge.Bottom -> Offset(0f, -distance)
+    }
 }

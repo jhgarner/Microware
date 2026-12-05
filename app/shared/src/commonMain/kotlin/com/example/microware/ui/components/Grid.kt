@@ -8,14 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,14 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -50,6 +43,7 @@ import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.gestures.followPointer
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
+import com.example.microware.util.runMaybe
 
 private val GridNavigationHeight = 56.dp
 
@@ -72,12 +66,13 @@ fun <T : Identifiable<T>> Grid(
     onMove: (Id, Int) -> Unit,
     sourceId: Any = Unit,
     onDrop: (Offer<T>, Int) -> Unit = { _, _ -> },
-    ghost: (@Composable (T) -> Unit)? = null,
+    showsGhost: Boolean = false,
+    ghostAlpha: Float = 1f,
     preview: @Composable (T) -> Unit,
 ) {
     val gridDropTarget = remember(sourceId) { GridDropTarget(sourceId) }
-    val itemBounds = remember { mutableStateMapOf<Id, Rect>() }
-    val itemOffsets = remember { mutableStateMapOf<Id, Offset>() }
+    val cellBounds = remember { mutableStateMapOf<Int, Rect>() }
+    val cellOffsets = remember { mutableStateMapOf<Int, Offset>() }
     var gridBounds by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var currentPage by remember(sourceId) { mutableIntStateOf(0) }
     var previousButtonBounds by remember { mutableStateOf<Rect?>(null) }
@@ -95,9 +90,7 @@ fun <T : Identifiable<T>> Grid(
         val page = currentPage.coerceIn(0, pageCount - 1)
         val pageStart = page * pageCapacity
         val visibleItems = items.drop(pageStart).take(pageCapacity)
-        val slotBounds = visibleItems
-            .mapNotNull { item -> itemBounds[item.id] }
-            .sortedWith(compareBy<Rect> { it.top }.thenBy { it.left })
+        val cells = (0 until pageCapacity).mapNotNull { cellBounds[it] }
         val canGoToPreviousPage = page > 0
         val canGoToNextPage = page < pageCount - 1
         val offer = dragTarget.offer
@@ -113,6 +106,19 @@ fun <T : Identifiable<T>> Grid(
         }
         val isOverNavigation = isOverPreviousButton || isOverNextButton
         val navigationProgress = remember(sourceId) { Animatable(0f) }
+        val isHoveringGrid = dragTarget.hoveredDropTarget?.to == gridDropTarget && !isOverNavigation
+        val gap = offer
+            ?.takeIf { isHoveringGrid && !it.originatesFromGrid(sourceId) }
+            ?.let { nearestGridSlot(cells.take(visibleItems.size + 1), it.pointer) }
+        val slots = visibleItems.withIndex()
+            .toMutableList<IndexedValue<T>?>()
+            .apply { gap?.let { add(it, null) } }
+            .take(pageCapacity)
+        val reorderingCell = offer
+            ?.takeIf { isHoveringGrid && it.originatesFromGrid(sourceId) }
+            ?.let { dragged -> slots.indexOfFirst { it?.value?.id == dragged.item.id } }
+            ?.takeIf { it >= 0 }
+        val dropCell = gap ?: reorderingCell
 
         LaunchedEffect(pageCount) {
             currentPage = page
@@ -143,7 +149,7 @@ fun <T : Identifiable<T>> Grid(
             offer?.from,
             dragTarget.hoveredDropTarget?.to,
             items,
-            slotBounds,
+            cells,
             pageStart,
             isOverNavigation,
             gridDropTarget,
@@ -152,8 +158,8 @@ fun <T : Identifiable<T>> Grid(
             val from = offer.from as? GridDragSource ?: return@LaunchedEffect
             if (from.sourceId != sourceId || isOverNavigation) return@LaunchedEffect
 
-            val targetIndex = if (dragTarget.hoveredDropTarget?.to == gridDropTarget) {
-                nearestGridSlot(slotBounds, offer.pointer)?.let(pageStart::plus)
+            val targetIndex = if (isHoveringGrid) {
+                nearestGridSlot(cells.take(visibleItems.size), offer.pointer)?.let(pageStart::plus)
                     ?: return@LaunchedEffect
             } else {
                 from.index
@@ -171,18 +177,16 @@ fun <T : Identifiable<T>> Grid(
                         to = gridDropTarget,
                         onGiven = { newOffer ->
                             if (!newOffer.originatesFromGrid(sourceId)) {
-                                onDrop(
-                                    newOffer,
-                                    pageStart + nearestGridInsertionIndex(slotBounds, newOffer.pointer),
-                                )
+                                onDrop(newOffer, pageStart + (gap ?: visibleItems.size))
                             }
                         },
                     )
                     .onGloballyPositioned { gridBounds = it },
             ) {
-                for (item in visibleItems) {
+                val occupiedCells = slots.withIndex().mapNotNull { (cell, slot) -> slot?.let { cell to it.value } }
+                for ((cell, item) in occupiedCells) {
                     key(item.id) {
-                        itemOffsets[item.id]?.let { offset ->
+                        cellOffsets[cell]?.let { offset ->
                             val animatedOffset = animateIntOffsetAsState(
                                 offset.round(),
                                 animationSpec = tween(durationMillis = 180),
@@ -200,35 +204,40 @@ fun <T : Identifiable<T>> Grid(
                 }
 
                 Column {
-                    visibleItems.withIndex().chunked(columns).forEach { row ->
-                        Row(
-                            modifier = Modifier.height(itemSize.height + 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            row.forEach { (index, item) ->
-                                val itemIndex = pageStart + index
-                                Box(
-                                    modifier = Modifier.padding(8.dp)
-                                        .size(itemSize)
-                                        .dragSource(dragSource, GridDragSource(sourceId, itemIndex), item)
-                                        .suggestDrag()
-                                        .onGloballyPositioned { layout ->
-                                            itemBounds[item.id] = layout.boundsInWindow()
-                                            gridBounds?.let { root ->
-                                                itemOffsets[item.id] =
-                                                    root.windowToLocal(layout.positionInWindow())
+                    List(pageCapacity) { cell -> cell to slots.getOrNull(cell) }
+                        .chunked(columns)
+                        .forEach { row ->
+                            Row(
+                                modifier = Modifier.height(itemSize.height + 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                row.forEach { (cell, slot) ->
+                                    Box(
+                                        modifier = Modifier.padding(8.dp)
+                                            .size(itemSize)
+                                            .onGloballyPositioned { layout ->
+                                                cellBounds[cell] = layout.boundsInWindow()
+                                                gridBounds?.let { root ->
+                                                    cellOffsets[cell] = root.windowToLocal(layout.positionInWindow())
+                                                }
                                             }
-                                        },
-                                )
+                                            .then(if (cell == dropCell) Modifier.dropCellOutline() else Modifier)
+                                            .runMaybe(slot) { (index, item) ->
+                                                this.dragSource(dragSource, GridDragSource(sourceId, pageStart + index), item)
+                                                    .suggestDrag()
+                                            },
+                                    )
+                                }
                             }
                         }
-                    }
                 }
 
                 EmptyDesert(visible = items.isEmpty())
 
-                if (offer != null && ghost != null) {
-                    Box(Modifier.followPointer(offer).size(itemSize)) { ghost(offer.item) }
+                if (offer != null && showsGhost) {
+                    GridCell(Modifier.followPointer(offer).size(itemSize).alpha(ghostAlpha)) {
+                        preview(offer.item)
+                    }
                 }
             }
 
@@ -272,29 +281,10 @@ private fun <T : Identifiable<T>> GridItem(
     modifier: Modifier,
     preview: @Composable (T) -> Unit,
 ) {
-    val shape = RoundedCornerShape(8.dp)
     val isDraggedItem = offer?.let {
         it.item.id == item.id && it.originatesFromGrid(sourceId)
     } == true
-    Box(
-        modifier = modifier
-            .alpha(if (isDraggedItem) 0f else 1f)
-            .clip(shape),
-    ) {
-        preview(item)
-    }
-}
-
-fun Modifier.drawBorder(
-    color: Color,
-): Modifier = drawBehind {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-        size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-        style = Stroke(width = 2.dp.toPx()),
-    )
+    GridCell(modifier.alpha(if (isDraggedItem) 0f else 1f)) { preview(item) }
 }
 
 private fun nearestGridSlot(
@@ -305,15 +295,4 @@ private fun nearestGridSlot(
     val dx = center.x - pointer.x
     val dy = center.y - pointer.y
     dx * dx + dy * dy
-}
-
-private fun nearestGridInsertionIndex(
-    slotBounds: List<Rect>,
-    pointer: Offset,
-): Int {
-    val slotIndex = nearestGridSlot(slotBounds, pointer) ?: return 0
-    val slot = slotBounds[slotIndex]
-    val afterSlot = pointer.y > slot.center.y ||
-            (pointer.y == slot.center.y && pointer.x > slot.center.x)
-    return slotIndex + if (afterSlot) 1 else 0
 }

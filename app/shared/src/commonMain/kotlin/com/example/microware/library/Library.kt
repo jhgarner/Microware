@@ -1,136 +1,21 @@
 package com.example.microware.library
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.unit.dp
-import com.example.microware.game.model.Logic
-import com.example.microware.game.model.LogicTag
-import com.example.microware.game.model.Obj
-import com.example.microware.game.sprite.SpriteCodec
-import com.example.microware.game.sprite.StoredSprite
-import com.example.microware.games.store.GameStoredLogic
-import com.example.microware.games.store.toLogic
-import com.example.microware.games.store.toStoredLogic
-import com.example.microware.platform.AppStorage
+import com.example.microware.ui.components.ItemLook
 import com.example.microware.util.Identifiable
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.collections.immutable.PersistentList
 
-private const val ObjLibraryStorageKey = "microware.library.obj.v1"
-private const val LogicLibraryStorageKey = "microware.library.logic.v1"
-
-data class Library<T : Identifiable<T>>(
-    val items: List<T> = emptyList(),
+/** One game's own shelf alongside the global shelf for the same kind of item. */
+class Library<T : Identifiable<T>>(
+    private val local: PersistentList<T>,
+    private val saveLocal: (PersistentList<T>) -> Unit,
+    private val global: GlobalShelf<T>,
+    val look: ItemLook<T>,
 ) {
-    fun add(item: T): Library<T> = copy(items = items + item.newId())
-}
+    val shelves: Shelves<T> get() = Shelves(local, global.items)
 
-@Serializable
-private data class ObjStoredLibrary(
-    val objects: List<StoredObj> = emptyList(),
-)
-
-@Serializable
-private data class LogicStoredLibrary(
-    val logics: List<GameStoredLogic> = emptyList(),
-)
-
-
-@Serializable
-private data class StoredObj(
-    val offsetX: Float,
-    val offsetY: Float,
-    val sprite: StoredSprite? = null,
-    val width: Int? = null,
-    val height: Int? = null,
-    val pixels: List<Int>? = null,
-    val tags: Set<Int> = emptySet(),
-)
-
-private val libraryJson = Json { ignoreUnknownKeys = true }
-
-fun loadObjLibrary(): Library<Obj> {
-    val encoded = AppStorage.read(ObjLibraryStorageKey) ?: return Library()
-    return runCatching {
-        val stored = libraryJson.decodeFromString<ObjStoredLibrary>(encoded)
-        Library(
-            items = stored.objects.mapNotNull { it.toObj() },
-        )
-    }.getOrDefault(Library())
-}
-
-fun loadLogicLibrary(): Library<Logic> {
-    val encoded = AppStorage.read(LogicLibraryStorageKey) ?: return Library()
-    return runCatching {
-        val stored = libraryJson.decodeFromString<LogicStoredLibrary>(encoded)
-        Library(
-            items = stored.logics.map { it.toLogic() },
-        )
-    }.getOrDefault(Library())
-}
-
-fun saveObjLibrary(library: Library<Obj>) {
-    val stored = ObjStoredLibrary(
-        objects = library.items.map { it.toStoredObj() },
-    )
-    AppStorage.write(ObjLibraryStorageKey, libraryJson.encodeToString(stored))
-}
-
-fun saveLogicLibrary(library: Library<Logic>) {
-    val stored = LogicStoredLibrary(
-        logics = library.items.map { it.toStoredLogic() },
-    )
-    AppStorage.write(LogicLibraryStorageKey, libraryJson.encodeToString(stored))
-}
-
-private fun Obj.toStoredObj(): StoredObj = StoredObj(
-    offsetX = offset.x,
-    offsetY = offset.y,
-    sprite = SpriteCodec.encode(sprite),
-    tags = tags.map(LogicTag::tag).toSet(),
-)
-
-private fun StoredObj.toObj(): Obj? {
-    val decodedSprite = sprite?.let(SpriteCodec::decode) ?: return null
-    return Obj(
-        offset = Offset(offsetX, offsetY),
-        sprite = decodedSprite,
-        tags = tags.map(::LogicTag).toSet(),
-    )
-}
-
-@Composable
-fun LibraryTarget(foreground: Color) {
-    Canvas(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-        val strokeWidth = 2.dp.toPx()
-        val bookWidth = size.width * .18f
-        val bottom = size.height * .88f
-        val cornerRadius = CornerRadius(strokeWidth * 1.5f)
-
-        fun drawBook(centerX: Float, top: Float, rotation: Float = 0f) {
-            rotate(rotation, pivot = Offset(centerX, bottom)) {
-                drawRoundRect(
-                    color = foreground,
-                    topLeft = Offset(centerX - bookWidth / 2f, top),
-                    size = Size(bookWidth, bottom - top),
-                    cornerRadius = cornerRadius,
-                    style = Stroke(strokeWidth),
-                )
-            }
-        }
-
-        drawBook(size.width * .86f, size.height * .23f, rotation = -10f)
-        drawBook(size.width * .18f, size.height * .16f)
-        drawBook(size.width * .38f, size.height * .22f)
-        drawBook(size.width * .58f, size.height * .14f)
+    fun update(change: Shelves<T>.() -> Shelves<T>) {
+        val updated = shelves.change()
+        global.replace(updated.global)
+        if (updated.local != local) saveLocal(updated.local)
     }
 }

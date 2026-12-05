@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
+import com.example.microware.game.model.GameLibrary
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
@@ -50,6 +51,13 @@ internal data class StoredGame(
     val dbId: Long?,
     val world: GameStoredWorld,
     val logics: List<GameStoredLogic> = persistentListOf(),
+    val library: GameStoredLibrary = GameStoredLibrary(),
+)
+
+@Serializable
+internal data class GameStoredLibrary(
+    val objects: List<GameStoredObj> = emptyList(),
+    val logics: List<GameStoredLogic> = emptyList(),
 )
 
 @Serializable
@@ -132,11 +140,23 @@ private fun Game.toStoredGame(): StoredGame = StoredGame(
     dbId = dbId,
     world = world.toStoredWorld(),
     logics = logics.map(Logic::toStoredLogic),
+    library = library.toStoredLibrary(),
 )
 
 private fun StoredGame.toGame(): Game = Game(
     dbId = dbId,
     world = world.toWorld(),
+    logics = logics.map(GameStoredLogic::toLogic).toPersistentList(),
+    library = library.toLibrary(),
+)
+
+private fun GameLibrary.toStoredLibrary(): GameStoredLibrary = GameStoredLibrary(
+    objects = objects.map(Obj::toStoredObj),
+    logics = logics.map(Logic::toStoredLogic),
+)
+
+private fun GameStoredLibrary.toLibrary(): GameLibrary = GameLibrary(
+    objects = objects.map(GameStoredObj::toObj).toPersistentList(),
     logics = logics.map(GameStoredLogic::toLogic).toPersistentList(),
 )
 

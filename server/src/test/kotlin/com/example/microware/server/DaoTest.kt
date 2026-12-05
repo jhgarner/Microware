@@ -188,6 +188,50 @@ class DaoTest {
     }
 
     @Test
+    fun gamesKeepTheirLibraryApartFromTheGame() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val user = Uuid.random()
+            val communityId = Dao.createCommunity(user).value
+            val experienceId = Dao.saveExperienceMetadata(
+                user,
+                SaveExperienceMetadata(null, communityId, banner()),
+            ).value
+            val game = Model.Game(
+                id = null,
+                world = Model.World(listOf(Model.Obj(Model.Offset(0f, 0f), sprite(), setOf(1)))),
+                logics = listOf(Model.Logic(Trigger.Start, listOf(Action.Win))),
+                library = Model.Library(
+                    objects = listOf(
+                        Model.Obj(Model.Offset(1f, 0f), sprite(), setOf(2)),
+                        Model.Obj(Model.Offset(2f, 0f), sprite(), setOf(3)),
+                    ),
+                    logics = listOf(Model.Logic(Trigger.Press(tagFilter(2)), listOf(Action.Lose))),
+                ),
+            )
+
+            val gameId = Dao.publishGame(user, experienceId, game).value
+            val stored = Dao.experiences(user, communityId).single().games.single()
+
+            assertEquals(listOf(setOf(1)), stored.world.objects.map { it.tags })
+            assertEquals(listOf(Action.Win), stored.logics.single().actions)
+            assertEquals(listOf(setOf(2), setOf(3)), stored.library.objects.map { it.tags })
+            assertEquals(Trigger.Press(tagFilter(2)), stored.library.logics.single().trigger)
+            assertEquals(listOf(Action.Lose), stored.library.logics.single().actions)
+
+            Dao.publishGame(
+                user,
+                experienceId,
+                Model.Game(gameId, stored.world, stored.logics),
+            )
+            val republished = Dao.experiences(user, communityId).single().games.single()
+            assertEquals(emptyList(), republished.library.objects)
+            assertEquals(emptyList(), republished.library.logics)
+        }
+    }
+
+    @Test
     fun gamesKeepTheirEmptyFilters() {
         connectToDatabase()
         transaction {

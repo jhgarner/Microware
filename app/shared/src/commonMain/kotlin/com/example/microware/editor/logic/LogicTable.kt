@@ -1,8 +1,6 @@
 package com.example.microware.editor.logic
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,10 +15,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.example.microware.Palette
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Logic
@@ -31,6 +27,7 @@ import com.example.microware.game.model.Selector
 import com.example.microware.game.model.TagFilter
 import com.example.microware.game.model.Trigger
 import com.example.microware.ui.components.Grid
+import com.example.microware.ui.components.ItemLook
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.Offer
 import com.example.microware.ui.icons.LogicTagRow
@@ -43,11 +40,15 @@ import com.example.microware.util.Id
 
 internal object LogicListDragSource
 internal object LogicTrashDragSource
-internal object LogicLibraryDragSource
 
 private val LogicCardHeight = 60.dp
 private val LoneTagSize = 24.dp
 private val GroupedTagSize = 16.dp
+
+internal val LogicLook = ItemLook<Logic>(
+    size = { maxWidth -> DpSize(width = maxWidth - 16.dp, height = LogicCardHeight) },
+    preview = { LogicCard(it, Modifier.fillMaxSize()) },
+)
 
 @Composable
 internal fun BoxWithConstraintsScope.LogicTable(
@@ -60,19 +61,15 @@ internal fun BoxWithConstraintsScope.LogicTable(
 ) {
     Grid(
         items = items,
-        itemSize = DpSize(
-            width = maxWidth - 16.dp,
-            height = LogicCardHeight,
-        ),
+        itemSize = LogicLook.size(maxWidth),
         dragSource = dragController,
         dragTarget = dragController,
         sourceId = sourceId,
         onMove = onMove,
         onDrop = onDrop,
-        ghost = if (showsGhost) { logic -> LogicCard(logic, Modifier.fillMaxSize()) } else null,
-    ) { logic ->
-        LogicCard(logic, Modifier.fillMaxSize())
-    }
+        showsGhost = showsGhost,
+        preview = LogicLook.preview,
+    )
 }
 
 @Composable
@@ -82,8 +79,6 @@ internal fun LogicCard(
 ) {
     Row(
         modifier = modifier
-            .background(Palette.OffWhite.color)
-            .border(2.dp, Palette.Black.color, RoundedCornerShape(8.dp))
             .padding(8.dp)
             .semantics { contentDescription = "Drag logic item" },
         verticalAlignment = Alignment.CenterVertically,

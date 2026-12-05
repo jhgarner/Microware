@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -49,9 +52,9 @@ import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
-import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private data class ExperienceDraft(
     val serverId: Long?,
@@ -101,14 +104,12 @@ internal fun CommunityExperiences(communityId: Long?) {
                     dragSource = dragController,
                     dragTarget = dragController,
                     onMove = { _, _ -> },
-                    ghost = { experience ->
-                        Canvas(Modifier.fillMaxSize()) { drawExperienceBanner(experience.banner.sprite) }
-                    },
+                    showsGhost = true,
                     preview = { experience ->
-                        IconButton(
-                            description = "Edit experience",
-                            aspectRatio = BannerWidth.toFloat() / BannerHeight,
-                            onClick = { selectedDraft = experience },
+                        Canvas(
+                            Modifier
+                                .semantics { contentDescription = "Experience" }
+                                .padding(8.dp),
                         ) {
                             drawExperienceBanner(experience.banner.sprite)
                         }

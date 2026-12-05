@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
@@ -27,7 +30,6 @@ import com.example.microware.ui.components.Grid
 import com.example.microware.ui.components.HandlePresentation
 import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.HandleType
-import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
@@ -68,21 +70,12 @@ fun Communities() {
                             dragSource = dragController,
                             dragTarget = dragController,
                             onMove = { _, _ -> },
-                            ghost = { community ->
-                                Canvas(Modifier.fillMaxSize()) {
-                                    drawImage(
-                                        image = community.avatar.sprite.bitmap,
-                                        dstSize = size.toIntSize(),
-                                        filterQuality = FilterQuality.None,
-                                    )
-                                }
-                            },
+                            showsGhost = true,
                             preview = { community ->
-                                IconButton(
-                                    description = "Edit community",
-                                    onClick = {
-                                        panel += listOf(CommunityPanel.Edit(community))
-                                    },
+                                Canvas(
+                                    Modifier
+                                        .semantics { contentDescription = "Community" }
+                                        .padding(8.dp),
                                 ) {
                                     drawImage(
                                         image = community.avatar.sprite.bitmap,

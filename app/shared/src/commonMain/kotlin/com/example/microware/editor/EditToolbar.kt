@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.example.microware.library.Library
+import com.example.microware.library.LibraryDrawer
 import com.example.microware.ui.components.DrawerHandleState
 import com.example.microware.ui.components.DrawerWithHandle
 import com.example.microware.ui.components.HandleEdge
@@ -41,7 +43,7 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
     dragTarget: DragTarget<T>,
     dragSource: DragSource<T>?,
     willBeDeleted: (Boolean) -> Unit,
-    onLibraryDrop: (T) -> Unit,
+    library: Library<T>,
     trashSourceId: Any = Unit,
     fromEdge: (HandleEdge?, (Expanded) -> Unit) -> Expanded?,
     dropOnEditor: (T, (Expanded) -> Unit) -> Expanded,
@@ -49,7 +51,6 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
     handler: ((PersistentList<T>) -> PersistentList<T>) -> Unit,
     garbagePanel: @Composable (DragSource<T>, List<T>) -> Unit,
     editorPanel: @Composable (Data) -> Unit,
-    libraryPanel: @Composable (DragSource<T>) -> Unit,
 ) {
     val offer = dragTarget.offer
 
@@ -98,10 +99,10 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
         setExpanded = { setExpanded(fromEdge(it, setExpanded)) },
     ) { Column(Modifier.padding(top = insets.topDp()).fillMaxSize()) { editorPanel(it) } }
 
-    val libraryState = when {
+    val libraryState: DrawerHandleState<T, DragSource<T>>? = when {
         offer != null -> DrawerHandleState.Dragging(
             dragTarget,
-            onGiven = { onLibraryDrop(it.item) },
+            onGiven = { library.update { saving(it.item) } },
         )
 
         dragSource == null -> null
@@ -115,9 +116,10 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
 
         else -> DrawerHandleState.Waiting()
     }
-    DrawerWithHandle(
-        handleType = HandleType.Library,
+    LibraryDrawer(
         state = libraryState,
+        gameDragTarget = dragTarget,
         setExpanded = { setExpanded(fromEdge(it, setExpanded)) },
-    ) { Column(modifier = Modifier.padding(insets.topDp()).fillMaxSize()) { libraryPanel(it) } }
+        library = library,
+    )
 }

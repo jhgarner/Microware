@@ -5,6 +5,7 @@ import com.example.microware.core.Model.CommunityMetadata
 import com.example.microware.core.Model.Experience
 import com.example.microware.core.Model.ExperienceMetadata
 import com.example.microware.core.Model.Game
+import com.example.microware.core.Model.Library
 import com.example.microware.core.Model.Logic
 import com.example.microware.core.Model.Obj
 import com.example.microware.core.Model.Offset
@@ -204,21 +205,23 @@ object Dao {
             .where { Tables.Sprite.id inList bannerIds }
             .associate { row -> row[Tables.Sprite.id].value to row.toSprite() }
 
-        val objectsByGame = if (gameIds.isEmpty()) {
+        val objectsByContents = if (gameIds.isEmpty()) {
             emptyMap()
         } else {
             (Tables.Obj innerJoin Tables.Sprite)
                 .selectAll()
                 .where { Tables.Obj.game inList gameIds }
                 .orderBy(Tables.Obj.game to SortOrder.ASC, Tables.Obj.index to SortOrder.ASC)
-                .map { row ->
-                    row[Tables.Obj.game].value to Obj(
-                        offset = Offset(row[Tables.Obj.xOffset], row[Tables.Obj.yOffset]),
-                        sprite = row.toSprite(),
-                        tags = row[Tables.Obj.tags].toSet(),
-                    )
-                }
-                .groupBy({ it.first }, { it.second })
+                .groupBy(
+                    { row -> Contents(row[Tables.Obj.game].value, row[Tables.Obj.shelved]) },
+                    { row ->
+                        Obj(
+                            offset = Offset(row[Tables.Obj.xOffset], row[Tables.Obj.yOffset]),
+                            sprite = row.toSprite(),
+                            tags = row[Tables.Obj.tags].toSet(),
+                        )
+                    },
+                )
         }
 
         val triggers = if (gameIds.isEmpty()) {
@@ -234,7 +237,7 @@ object Dao {
                 .map { row ->
                     StoredTrigger(
                         id = row[Tables.Trigger.id],
-                        gameId = row[Tables.Trigger.game].value,
+                        contents = Contents(row[Tables.Trigger.game].value, row[Tables.Trigger.shelved]),
                         trigger = row.toTrigger(),
                     )
                 }
@@ -252,8 +255,8 @@ object Dao {
                 .map { row -> row[Tables.Action.trigger] to row.toAction() }
                 .groupBy({ it.first }, { it.second })
         }
-        val logicsByGame = triggers
-            .groupBy { it.gameId }
+        val logicsByContents = triggers
+            .groupBy { it.contents }
             .mapValues { (_, gameTriggers) ->
                 gameTriggers.map { trigger ->
                     Logic(trigger.trigger, actionsByTrigger[trigger.id].orEmpty())
@@ -261,10 +264,16 @@ object Dao {
             }
 
         val gamesById = gameIds.associate { gameId ->
+            val game = Contents(gameId.value, shelved = false)
+            val library = Contents(gameId.value, shelved = true)
             gameId.value to Game(
                 id = gameId.value,
-                world = World(objectsByGame[gameId.value].orEmpty()),
-                logics = logicsByGame[gameId.value].orEmpty(),
+                world = World(objectsByContents[game].orEmpty()),
+                logics = logicsByContents[game].orEmpty(),
+                library = Library(
+                    objects = objectsByContents[library].orEmpty(),
+                    logics = logicsByContents[library].orEmpty(),
+                ),
             )
         }
 
@@ -474,8 +483,7 @@ object Dao {
                 Tables.Obj.deleteWhere { this.game eq gameId }
                 Tables.Trigger.deleteWhere { this.game eq gameId }
                 val gameEntityId = EntityID(gameId, Tables.Game)
-                game.world.objects.forEachIndexed { i, obj -> writeObj(gameEntityId, i, obj) }
-                game.logics.forEachIndexed { i, logic -> writeLogic(gameEntityId, i, logic) }
+                writeContents(gameEntityId, game)
                 return gameEntityId
             }
         }
@@ -486,24 +494,32 @@ object Dao {
         val gameId = Tables.Game.insertAndGetId {
             it[owner] = userId
         }
-        game.world.objects.forEachIndexed { i, obj -> writeObj(gameId, i, obj) }
-        game.logics.forEachIndexed { i, logic -> writeLogic(gameId, i, logic) }
+        writeContents(gameId, game)
         return gameId
     }
 
-    private fun writeObj(gameId: EntityID<Long>, i: Int, obj: Obj) = Tables.Obj.insert {
+    private fun writeContents(gameId: EntityID<Long>, game: Game) {
+        game.world.objects.forEachIndexed { i, obj -> writeObj(gameId, i, obj, shelved = false) }
+        game.logics.forEachIndexed { i, logic -> writeLogic(gameId, i, logic, shelved = false) }
+        game.library.objects.forEachIndexed { i, obj -> writeObj(gameId, i, obj, shelved = true) }
+        game.library.logics.forEachIndexed { i, logic -> writeLogic(gameId, i, logic, shelved = true) }
+    }
+
+    private fun writeObj(gameId: EntityID<Long>, i: Int, obj: Obj, shelved: Boolean) = Tables.Obj.insert {
         it[game] = gameId
         it[index] = i
+        it[this.shelved] = shelved
         it[sprite] = writeSprite(obj.sprite)
         it[xOffset] = obj.offset.x
         it[yOffset] = obj.offset.y
         it[tags] = obj.tags.toList()
     }
 
-    private fun writeLogic(gameId: EntityID<Long>, i: Int, logic: Logic) {
+    private fun writeLogic(gameId: EntityID<Long>, i: Int, logic: Logic, shelved: Boolean) {
         val triggerId = Tables.Trigger.insertAndGetId {
             it[game] = gameId
             it[index] = i
+            it[this.shelved] = shelved
             it[variant] = when (val trigger = logic.trigger) {
                 Trigger.Start -> 0
                 is Trigger.Release -> {
@@ -569,9 +585,12 @@ object Dao {
     }
 }
 
+/** Either a game's own objects and logic or those on its library's shelf. */
+private data class Contents(val gameId: Long, val shelved: Boolean)
+
 private data class StoredTrigger(
     val id: EntityID<Long>,
-    val gameId: Long,
+    val contents: Contents,
     val trigger: Trigger,
 )
 

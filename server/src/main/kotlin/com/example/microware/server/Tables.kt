@@ -70,6 +70,7 @@ object Tables {
         val xOffset = float("xOffset")
         val yOffset = float("yOffset")
         val tags = tagSet("tags")
+        val shelved = shelved()
     }
 
     object Trigger : LongIdTable() {
@@ -80,6 +81,7 @@ object Tables {
         val collisionFirstTargetTags = tagSet("collisionFirstTargetTags")
         val collisionSecondTargetTags = tagSet("collisionSecondTargetTags")
         val collisionFirstTargetCount = integer("collisionFirstTargetCount").default(1)
+        val shelved = shelved()
     }
 
     object Action : Table() {
@@ -104,6 +106,9 @@ object Tables {
 
     private fun Table.tagSet(name: String): Column<List<Int>> =
         array<Int>(name).default(emptyList())
+
+    /** Whether a row belongs to its game's library rather than to the game itself. */
+    private fun Table.shelved(): Column<Boolean> = bool("shelved").default(false)
 
     private fun Table.parameter(name: String): Column<Parameter?> =
         enumerationByName<Parameter>(name, length = 32).nullable()

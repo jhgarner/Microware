@@ -35,7 +35,20 @@ object Model {
     }
 
     @Serializable
-    class Game(val id: Long?, val world: World, val logics: List<Logic>) {
+    class Library(val objects: List<Obj> = emptyList(), val logics: List<Logic> = emptyList()) {
+        init {
+            require(objects.size < 100)
+            require(logics.size < 100)
+        }
+    }
+
+    @Serializable
+    class Game(
+        val id: Long?,
+        val world: World,
+        val logics: List<Logic>,
+        val library: Library = Library(),
+    ) {
         init {
             require(logics.size < 100)
         }

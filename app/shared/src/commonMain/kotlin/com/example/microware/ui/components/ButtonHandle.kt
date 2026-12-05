@@ -2,8 +2,6 @@ package com.example.microware.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.AnimationVector4D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -139,9 +137,6 @@ sealed interface DrawerButtonState {
     data class Expanded(override val onClick: () -> Unit) : DrawerButtonState
 }
 
-val morphProgression = mutableMapOf<HandleEdge, Animatable<Float, AnimationVector1D>>()
-val rectProgression = mutableMapOf<HandleEdge, Animatable<Rect, AnimationVector4D>>()
-
 @Composable
 fun BoxWithConstraintsScope.ButtonHandle(
     type: HandleType,
@@ -190,7 +185,8 @@ fun BoxWithConstraintsScope.ButtonHandle(
         DrawerButtonState.Dragging -> restingRect
         is DrawerButtonState.Waiting -> restingRect.translate(hidingOffset.toOffset())
     }
-    val rect = rectProgression.getOrPut(type.edge) {
+    val layer = LocalDrawerLayer.current
+    val rect = layer.rectProgression.getOrPut(type.edge) {
         Animatable(fullyHiddenRect(restingRect, type.edge), Rect.VectorConverter)
     }
     LaunchedEffect(targetRect) {
@@ -219,7 +215,7 @@ fun BoxWithConstraintsScope.ButtonHandle(
             ),
         )
     }
-    val morphProgress = morphProgression.getOrPut(type.edge) {
+    val morphProgress = layer.morphProgression.getOrPut(type.edge) {
         Animatable(0f)
     }
     LaunchedEffect(isFloatingAction) {
