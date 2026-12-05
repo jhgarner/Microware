@@ -3,14 +3,17 @@ package com.example.microware.ui.icons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.microware.Palette
+import kotlin.math.cos
 
 internal fun DrawScope.drawPublishIcon(t: Float = 0f) {
     val drift = animate(t) {
@@ -20,7 +23,7 @@ internal fun DrawScope.drawPublishIcon(t: Float = 0f) {
     }
     val strokeWidth = size.minDimension * .035f
     val stroke = Stroke(strokeWidth, cap = StrokeCap.Round)
-    translate(top = -drift * size.height * .025f) {
+    translate(top = -drift * size.height * .025f + size.height * .04f) {
         rotate(-18f + drift * 6f) {
             drawLine(
                 Palette.Navy.color,
@@ -29,32 +32,12 @@ internal fun DrawScope.drawPublishIcon(t: Float = 0f) {
                 strokeWidth = strokeWidth * 2f,
             )
             for (x in listOf(.08f, .65f)) {
-                drawRect(
-                    Palette.Cyan.color,
-                    fromPercents(Offset(x, .46f)),
-                    fromPercents(Size(.27f, .26f)),
-                )
-                drawRect(
-                    Palette.Navy.color,
-                    fromPercents(Offset(x, .46f)),
-                    fromPercents(Size(.27f, .26f)),
-                    style = stroke,
-                )
-                for (column in 1..2) {
-                    val gridX = x + .09f * column
-                    drawLine(
-                        Palette.Navy.color,
-                        fromPercents(Offset(gridX, .46f)),
-                        fromPercents(Offset(gridX, .72f)),
-                        strokeWidth = strokeWidth * .6f,
-                    )
+                val panel = fromPercents(Rect(Offset(x, .46f), Size(.27f, .26f)))
+                within(panel.inflate(strokeWidth / 2f)) {
+                    inset(strokeWidth / 2f) {
+                        drawSolarPanel(strokeWidth, tilt = drift * 1.2f)
+                    }
                 }
-                drawLine(
-                    Palette.Navy.color,
-                    fromPercents(Offset(x, .59f)),
-                    fromPercents(Offset(x + .27f, .59f)),
-                    strokeWidth = strokeWidth * .6f,
-                )
             }
             drawRoundRect(
                 Palette.Yellow.color,
@@ -121,6 +104,18 @@ internal fun DrawScope.drawPublishIcon(t: Float = 0f) {
             }
         }
     }
+}
+
+private fun DrawScope.drawSolarPanel(strokeWidth: Float, tilt: Float) {
+    val height = size.height * cos(tilt)
+    val panel = Rect(Offset(0f, (size.height - height) / 2f), Size(size.width, height))
+    drawRect(Palette.Cyan.color, panel.topLeft, panel.size)
+    drawRect(Palette.Navy.color, panel.topLeft, panel.size, style = Stroke(strokeWidth))
+    for (column in 1..2) {
+        val x = size.width * column / 3f
+        drawLine(Palette.Navy.color, Offset(x, panel.top), Offset(x, panel.bottom), strokeWidth * .6f)
+    }
+    drawLine(Palette.Navy.color, panel.centerLeft, panel.centerRight, strokeWidth * .6f)
 }
 
 @Preview

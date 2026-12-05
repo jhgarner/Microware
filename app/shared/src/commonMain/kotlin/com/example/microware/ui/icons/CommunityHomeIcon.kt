@@ -30,17 +30,20 @@ fun DrawScope.drawCommunityHomeIcon(t: Float) {
         anim(.3f, until(0.4f), EaseInOutCubic)
         anim(-2f, until(1f), EaseInCubic)
     }
-    within(fromPercents(Rect(Offset(.22f, .3f + escapeY * 0.7f), Size(0.5f, 0.5f)))) {
-        drawTapHand(TAP_START)
+    within(fromPercents(Rect(Offset(.12f, .15f + escapeY * 0.7f), Size(0.75f, 0.75f)))) {
+        drawPublishIcon(t / .75f)
+//        drawTapHand(TAP_START)
     }
     within(fromPercents(Rect(Offset(-.10f, .4f + escapeY * 1.8f), Size(0.5f, 0.5f)))) {
         rotate(-30f) {
-            drawTapHand(TAP_START)
+//            drawPublishIcon(0f)
+//            drawTapHand(TAP_START)
         }
     }
     within(fromPercents(Rect(Offset(.55f, .33f + escapeY * 1.2f), Size(0.5f, 0.5f)))) {
         rotate(30f) {
-            drawTapHand(TAP_START)
+//            drawPublishIcon(0f)
+//            drawTapHand(TAP_START)
         }
     }
 
@@ -61,19 +64,20 @@ fun DrawScope.drawCommunityHomeIcon(t: Float) {
     val enterY = animate((t - 0.75f) / 0.25f, 1.5f) {
         anim(0f, until(1f), EaseInOutCubic)
     }
-    within(fromPercents(Rect(Offset(.22f, .3f + enterY), Size(0.5f, 0.5f)))) {
-        drawTapHand(TAP_START)
+    within(fromPercents(Rect(Offset(.12f, .15f + enterY), Size(0.75f, 0.75f)))) {
+        drawPublishIcon(0f)
+//        drawTapHand(TAP_START)
     }
-    within(fromPercents(Rect(Offset(-.10f, .4f + enterY), Size(0.5f, 0.5f)))) {
-        rotate(-30f) {
-            drawTapHand(TAP_START)
-        }
-    }
-    within(fromPercents(Rect(Offset(.55f, .33f + enterY), Size(0.5f, 0.5f)))) {
-        rotate(30f) {
-            drawTapHand(TAP_START)
-        }
-    }
+//    within(fromPercents(Rect(Offset(-.10f, .4f + enterY), Size(0.5f, 0.5f)))) {
+//        rotate(-30f) {
+//            drawTapHand(TAP_START)
+//        }
+//    }
+//    within(fromPercents(Rect(Offset(.55f, .33f + enterY), Size(0.5f, 0.5f)))) {
+//        rotate(30f) {
+//            drawTapHand(TAP_START)
+//        }
+//    }
 }
 
 @Composable
