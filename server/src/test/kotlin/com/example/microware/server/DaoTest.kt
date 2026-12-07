@@ -23,6 +23,7 @@ import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 
@@ -369,6 +370,170 @@ class DaoTest {
         }
     }
 
+    @Test
+    fun identicalSpritesAreStoredOnceAcrossUsersAndGames() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val (alice, bob) = List(2) { Uuid.random() }
+            val aliceCommunity = Dao.createCommunity(alice).value
+            Dao.createCommunity(bob)
+            val experienceId = Dao.saveExperienceMetadata(
+                alice,
+                SaveExperienceMetadata(null, aliceCommunity, banner()),
+            ).value
+            val game = Model.Game(
+                id = null,
+                world = Model.World(List(3) { Model.Obj(Model.Offset(it.toFloat(), 0f), sprite()) }),
+                logics = emptyList(),
+                library = Model.Library(objects = listOf(Model.Obj(Model.Offset(0f, 0f), otherSprite()))),
+            )
+
+            Dao.publishGame(alice, experienceId, game)
+            Dao.publishGame(alice, experienceId, game)
+
+            val defaultAvatarAndBannerSharedByBothCommunities = 2L
+            val experienceBannerAndTwoObjectSprites = 3L
+            assertEquals(
+                defaultAvatarAndBannerSharedByBothCommunities + experienceBannerAndTwoObjectSprites,
+                Tables.Sprite.selectAll().count(),
+            )
+            val stored = Dao.experiences(alice, communityId = aliceCommunity).single().games.first()
+            assertEquals(List(3) { sprite().pixels.toList() }, stored.world.objects.map { it.sprite.pixels.toList() })
+            assertEquals(otherSprite().pixels.toList(), stored.library.objects.single().sprite.pixels.toList())
+        }
+    }
+
+    @Test
+    fun spritesAreReleasedOnceNothingUsesThem() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val user = Uuid.random()
+            val communityId = Dao.createCommunity(user).value
+            val experienceId = Dao.saveExperienceMetadata(
+                user,
+                SaveExperienceMetadata(null, communityId, banner()),
+            ).value
+            fun gameOf(sprite: Sprite, id: Long? = null) =
+                Model.Game(id, Model.World(listOf(Model.Obj(Model.Offset(0f, 0f), sprite))), emptyList())
+            val firstGame = Dao.publishGame(user, experienceId, gameOf(sprite())).value
+            val secondGame = Dao.publishGame(user, experienceId, gameOf(sprite())).value
+
+            Dao.publishGame(user, experienceId, gameOf(otherSprite(), id = firstGame))
+            assertTrue(sprite().isStored())
+
+            Dao.publishGame(user, experienceId, gameOf(otherSprite(), id = secondGame))
+            assertFalse(sprite().isStored())
+            assertTrue(otherSprite().isStored())
+
+            val newBanner = Sprite(128, 32, ByteArray(128 * 32) { 1 })
+            Dao.saveExperienceMetadata(user, SaveExperienceMetadata(experienceId, communityId, newBanner))
+            assertFalse(banner().isStored())
+            assertTrue(newBanner.isStored())
+        }
+    }
+
+    @Test
+    fun copiesOfASpriteMergeDuringMigration() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(LegacySprite)
+            SchemaUtils.create(*gameTables.filterNot { it == Tables.Sprite }.toTypedArray())
+            val avatar = legacySprite(avatar())
+            val banner = legacySprite(banner())
+            val experienceBanner = legacySprite(banner())
+            val objSprite = legacySprite(avatar())
+            legacySprite(sprite())
+            val user = Uuid.random()
+            val userId = Dao.createUser(user)
+            val communityId = Tables.Community.insertAndGetId {
+                it[this.avatar] = avatar.value
+                it[this.banner] = banner.value
+                it[durableId] = 1
+                it[owner] = userId
+            }
+            Tables.CommunityUserJoin.insert {
+                it[this.user] = userId
+                it[community] = communityId
+            }
+            Tables.Experience.insert {
+                it[community] = communityId
+                it[this.banner] = experienceBanner.value
+                it[index] = 0
+            }
+            Tables.Obj.insert {
+                it[game] = Tables.Game.insertAndGetId { it[owner] = userId }
+                it[index] = 0
+                it[sprite] = objSprite.value
+                it[xOffset] = 0f
+                it[yOffset] = 0f
+            }
+
+            migrateSharedSprites()
+            migrateSharedSprites()
+
+            assertEquals(setOf(avatar.value, banner.value), Tables.Sprite.selectAll().map { it[Tables.Sprite.id].value }.toSet())
+            assertEquals(banner.value, Tables.Experience.selectAll().single()[Tables.Experience.banner].value)
+            assertEquals(avatar.value, Tables.Obj.selectAll().single()[Tables.Obj.sprite].value)
+            assertEquals(banner.value, Sprites.intern(banner()).value)
+            assertEquals(
+                avatar().pixels.toList(),
+                Dao.getCommunityMetadata(user).single().icon.pixels.toList(),
+            )
+        }
+    }
+
+    @Test
+    fun anInterruptedSpriteMigrationFinishesWhenRunAgain() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(LegacySprite)
+            SchemaUtils.create(*gameTables.filterNot { it == Tables.Sprite }.toTypedArray())
+            val original = legacySprite(banner())
+            val copy = legacySprite(banner())
+            val userId = Dao.createUser(Uuid.random())
+            val communityId = Tables.Community.insertAndGetId {
+                it[avatar] = legacySprite(avatar()).value
+                it[banner] = original.value
+                it[durableId] = 1
+                it[owner] = userId
+            }
+            Tables.Experience.insert {
+                it[community] = communityId
+                it[banner] = copy.value
+                it[index] = 0
+            }
+            exec("ALTER TABLE SPRITE ADD COLUMN ${identity(Tables.Sprite.hash)} ${Tables.Sprite.hash.columnType.sqlType()}")
+            Tables.Sprite.update({ Tables.Sprite.id eq original }) { it[hash] = banner().contentHash() }
+
+            migrateSharedSprites()
+
+            assertEquals(2, Tables.Sprite.selectAll().count())
+            assertEquals(original, Tables.Experience.selectAll().single()[Tables.Experience.banner])
+            assertEquals(original, Sprites.intern(banner()))
+        }
+    }
+
+    @Test
+    fun newDatabasesSkipTheSpriteMigration() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val spriteId = Sprites.intern(sprite())
+
+            migrateSharedSprites()
+
+            assertEquals(spriteId, Sprites.intern(sprite()))
+        }
+    }
+
+    private fun legacySprite(sprite: Sprite) = LegacySprite.insertAndGetId {
+        it[width] = sprite.width
+        it[height] = sprite.height
+        it[pixels] = sprite.pixels
+    }
+
     private val gameTables = arrayOf(
         Tables.Sprite,
         Tables.User,
@@ -386,6 +551,10 @@ class DaoTest {
 
     private fun sprite() = Sprite(1, 1, ByteArray(1))
 
+    private fun otherSprite() = Sprite(1, 1, ByteArray(1) { 2 })
+
+    private fun Sprite.isStored() = !Tables.Sprite.selectAll().where { Tables.Sprite.hash eq contentHash() }.empty()
+
     private fun connectToDatabase() {
         Database.connect(
             "jdbc:h2:mem:server-${Uuid.random()};DB_CLOSE_DELAY=-1;MODE=MYSQL",
@@ -395,7 +564,15 @@ class DaoTest {
 
     private fun banner() = Sprite(128, 32, ByteArray(128 * 32))
 
+    private fun avatar() = Sprite(32, 32, ByteArray(640) { 3 })
+
     private fun emptyGame() = Model.Game(null, Model.World(emptyList()), emptyList())
+
+    private object LegacySprite : LongIdTable("Sprite") {
+        val width = integer("width")
+        val height = integer("height")
+        val pixels = binary("pixels", 128 * 256)
+    }
 
     private object LegacyExperience : LongIdTable("Experience") {
         val banner = long("banner")

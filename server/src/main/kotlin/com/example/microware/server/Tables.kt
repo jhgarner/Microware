@@ -21,6 +21,7 @@ object Tables {
     }
 
     object Sprite : LongIdTable() {
+        val hash = binary("hash", 32).uniqueIndex()
         val width = integer("width").check { it lessEq 128 }
         val height = integer("height").check { it lessEq 256 }
         val pixels = binary("pixels", 128 * 256)
@@ -103,6 +104,10 @@ object Tables {
         val moveWithinTargetParameter = parameter("moveWithinTargetParameter")
         val moveWithinSpeed = integer("moveWithinSpeed").nullable()
     }
+
+    /** Every column that uses a sprite, which keeps that sprite from being released. */
+    val spriteReferences
+        get() = listOf(Community.banner, Community.avatar, Experience.banner, Obj.sprite)
 
     private fun Table.tagSet(name: String): Column<List<Int>> =
         array<Int>(name).default(emptyList())

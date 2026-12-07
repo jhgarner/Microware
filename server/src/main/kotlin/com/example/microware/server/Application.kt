@@ -19,10 +19,14 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.query
 import io.ktor.server.routing.routing
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.uuid.Uuid
 
 fun main() {
@@ -51,6 +55,7 @@ private fun prepareDb() {
     migrateExperienceFlags()
     migrateTagSets()
     migrateAddedColumns()
+    migrateSharedSprites()
 }
 
 internal fun migrateExperienceFlags() {
@@ -121,10 +126,55 @@ internal fun migrateAddedColumns() {
     }
 }
 
+/**
+ * Databases that predate shared sprites stored a copy of an image for every use of it. They gain
+ * content hashes, every use moves to the oldest copy of its image and the other copies are released.
+ * H2 commits after each schema change, so every step can be repeated after an interrupted attempt
+ * until the unique hash constraint marks the migration as finished.
+ */
+internal fun migrateSharedSprites() {
+    transaction {
+        val sprite = Tables.Sprite
+        val uniqueHash = sprite.indices.single()
+        if (hasConstraint(sprite, uniqueHash.indexName)) return@transaction
+        val (spriteTable, id, hash) = listOf(identity(sprite), identity(sprite.id), identity(sprite.hash))
+
+        exec("ALTER TABLE $spriteTable ADD COLUMN IF NOT EXISTS $hash ${sprite.hash.columnType.sqlType()}")
+        sprite.select(sprite.id, sprite.width, sprite.height, sprite.pixels)
+            .where { sprite.hash.isNull() }
+            .map { row ->
+                row[sprite.id] to Model.Sprite(row[sprite.width], row[sprite.height], row[sprite.pixels]).contentHash()
+            }
+            .forEach { (spriteId, digest) -> sprite.update({ sprite.id eq spriteId }) { it[sprite.hash] = digest } }
+        for (reference in Tables.spriteReferences) {
+            val referencingColumn = "${identity(reference.table)}.${identity(reference)}"
+            exec(
+                """
+                UPDATE ${identity(reference.table)} SET ${identity(reference)} = (
+                    SELECT MIN(original.$id) FROM $spriteTable original
+                    JOIN $spriteTable copy ON original.$hash = copy.$hash
+                    WHERE copy.$id = $referencingColumn
+                )
+                """.trimIndent(),
+            )
+        }
+        Sprites.releaseAllUnused()
+        exec("ALTER TABLE $spriteTable ALTER COLUMN $hash SET NOT NULL")
+        uniqueHash.createStatement().forEach { exec(it) }
+    }
+}
+
 private fun JdbcTransaction.hasColumn(table: Table, name: String): Boolean = exec(
     """
     SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
     WHERE UPPER(TABLE_NAME) = UPPER('${table.tableName}') AND UPPER(COLUMN_NAME) = UPPER('$name')
+    """.trimIndent(),
+) { it.next() } == true
+
+private fun JdbcTransaction.hasConstraint(table: Table, name: String): Boolean = exec(
+    """
+    SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+    WHERE UPPER(TABLE_NAME) = UPPER('${table.tableName}') AND UPPER(CONSTRAINT_NAME) = UPPER('$name')
     """.trimIndent(),
 ) { it.next() } == true
 

@@ -63,8 +63,8 @@ object Dao {
         val communityId = Tables.Community.insertAndGetId {
             it[owner] = userId
             it[durableId] = DurableId().bits
-            it[avatar] = writeSprite(avatarSprite)
-            it[banner] = writeSprite(bannerSprite)
+            it[avatar] = Sprites.intern(avatarSprite)
+            it[banner] = Sprites.intern(bannerSprite)
         }
         Tables.CommunityUserJoin.insert {
             it[user] = userId
@@ -79,9 +79,9 @@ object Dao {
             .where((Tables.Community.id eq communityId) and (Tables.Community.owner eq userId))
             .first()[Tables.Community.avatar]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
-            it[avatar] = writeSprite(newAvatar)
+            it[avatar] = Sprites.intern(newAvatar)
         }
-        Tables.Sprite.deleteWhere { id eq oldAvatar }
+        Sprites.release(listOf(oldAvatar))
     }
 
     fun updateCommunityBanner(userUuid: Uuid, communityId: Long, newBanner: Sprite) {
@@ -90,9 +90,9 @@ object Dao {
             .where((Tables.Community.id eq communityId) and (Tables.Community.owner eq userId))
             .first()[Tables.Community.banner]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
-            it[banner] = writeSprite(newBanner)
+            it[banner] = Sprites.intern(newBanner)
         }
-        Tables.Sprite.deleteWhere { id eq oldBanner }
+        Sprites.release(listOf(oldBanner))
     }
 
     fun updateDurableId(userUuid: Uuid, communityId: Long, newDurableId: Long) {
@@ -381,7 +381,7 @@ object Dao {
             .empty()
         require(isCommunityMember)
 
-        val newBanner = writeSprite(metadata.banner)
+        val newBanner = Sprites.intern(metadata.banner)
         val experienceId = metadata.id?.let { id ->
             val oldBanner = Tables.Experience
                 .select(Tables.Experience.banner)
@@ -394,7 +394,7 @@ object Dao {
                 it[playable] = metadata.playable
                 it[publishable] = metadata.publishable
             }
-            Tables.Sprite.deleteWhere { Tables.Sprite.id eq oldBanner }
+            Sprites.release(listOf(oldBanner))
             EntityID(id, Tables.Experience)
         } ?: run {
             val nextIndex = Tables.Experience
@@ -467,12 +467,6 @@ object Dao {
         Tables.ExperienceGameJoin.deleteWhere { (game eq gameId) and (experience eq experienceId) }
     }
 
-    private fun writeSprite(sprite: Sprite): EntityID<Long> = Tables.Sprite.insertAndGetId {
-        it[width] = sprite.width
-        it[height] = sprite.height
-        it[pixels] = sprite.pixels
-    }
-
     private fun writeGame(userId: EntityID<Long>, game: Game): EntityID<Long> {
         val gameId = game.id
         if (gameId != null) {
@@ -480,10 +474,15 @@ object Dao {
                 .where(Tables.Game.id.eq(gameId))
                 .firstOrNull()
             if (dbGame != null && userId == dbGame[Tables.Game.owner]) {
+                val oldSprites = Tables.Obj
+                    .select(Tables.Obj.sprite)
+                    .where { Tables.Obj.game eq gameId }
+                    .map { it[Tables.Obj.sprite] }
                 Tables.Obj.deleteWhere { this.game eq gameId }
                 Tables.Trigger.deleteWhere { this.game eq gameId }
                 val gameEntityId = EntityID(gameId, Tables.Game)
                 writeContents(gameEntityId, game)
+                Sprites.release(oldSprites)
                 return gameEntityId
             }
         }
@@ -509,7 +508,7 @@ object Dao {
         it[game] = gameId
         it[index] = i
         it[this.shelved] = shelved
-        it[sprite] = writeSprite(obj.sprite)
+        it[sprite] = Sprites.intern(obj.sprite)
         it[xOffset] = obj.offset.x
         it[yOffset] = obj.offset.y
         it[tags] = obj.tags.toList()
