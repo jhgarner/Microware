@@ -2,7 +2,6 @@ package com.example.microware.games
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -18,20 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.events.GamesEvent
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.World
-import com.example.microware.game.model.WorldHeight
-import com.example.microware.game.model.WorldWidth
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.ButtonHandle
 import com.example.microware.ui.components.DrawerButtonState
+import com.example.microware.ui.components.DrawerHandleState
 import com.example.microware.ui.components.Grid
+import com.example.microware.library.LibraryDrawer
 import com.example.microware.ui.components.HandleEdge
 import com.example.microware.ui.components.HandlePresentation
 import com.example.microware.ui.components.HandleSize
@@ -39,7 +35,6 @@ import com.example.microware.ui.components.HandleType
 import com.example.microware.ui.components.Scrim
 import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.components.TrashHandle
-import com.example.microware.ui.components.originatesFromGrid
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
@@ -48,8 +43,6 @@ import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Id
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 
 private object GamesTrashDragSource
@@ -69,8 +62,8 @@ internal fun BoxWithConstraintsScope.GamesPage(
         if (wouldDelete) .5f else 1f,
         tween(durationMillis = 180),
     )
-    val (trashDrawerOpen, setTrashDrawerOpen) = remember { mutableStateOf(false) }.apply {
-        if (offered != null) value = false
+    val (expandedEdge, setExpandedEdge) = remember { mutableStateOf<HandleEdge?>(null) }.apply {
+        if (offered != null) value = null
     }
 
     Box(
@@ -119,8 +112,8 @@ internal fun BoxWithConstraintsScope.GamesPage(
             dragTarget = dragController,
             dragSource = dragController,
             trashSourceId = GamesTrashDragSource,
-            activeEdge = if (trashDrawerOpen) HandleEdge.Left else null,
-            setExpanded = { setTrashDrawerOpen(it == HandleEdge.Left) },
+            activeEdge = expandedEdge,
+            setExpanded = setExpandedEdge,
             willBeDeleted = { wouldDelete = it },
             onDelete = { game ->
                 handler { games ->
@@ -144,16 +137,23 @@ internal fun BoxWithConstraintsScope.GamesPage(
                 selectGame(game.id)
             },
             onDrop = { offer ->
-                val game = if (offer.originatesFromGrid(GamesTrashDragSource)) {
-                    offer.item.newId().also { restored -> handler { it.adding(restored) } }
-                } else {
-                    offer.item
-                }
+                val game = games.firstOrNull { it.id == offer.item.id }
+                    ?: offer.item.newId().also { restored -> handler { it.adding(restored) } }
                 selectGame(game.id)
             },
         )
 
-        this@GamesPage.ButtonHandle(HandleType.Library)
+        this@GamesPage.LibraryDrawer(
+            state = when {
+                offered != null -> keepingInGamesLibrary(dragController)
+                expandedEdge == HandleEdge.Right -> DrawerHandleState.Expanded(HandleEdge.Right, dragController)
+                expandedEdge != null -> DrawerHandleState.Expanded(expandedEdge, null)
+                else -> DrawerHandleState.Waiting()
+            },
+            gameDragTarget = dragController,
+            setExpanded = setExpandedEdge,
+            library = GamesLibrary,
+        )
     }
 }
 
@@ -200,34 +200,4 @@ private fun GamesTrashPanel(
         itemSize = DpSize(96.dp, 192.dp),
         preview = { GamePreview(it) },
     )
-}
-
-@Composable
-private fun GamePreview(game: Game) {
-    Canvas(Modifier.fillMaxSize()) {
-        val world = game.world
-        val scale = min(
-            size.width / WorldWidth,
-            size.height / WorldHeight,
-        )
-        val worldWidth = (WorldWidth * scale).roundToInt().coerceAtLeast(1)
-        val worldHeight = (WorldHeight * scale).roundToInt().coerceAtLeast(1)
-        val origin = Offset(
-            (size.width - worldWidth) / 2f,
-            (size.height - worldHeight) / 2f,
-        )
-
-        world.objects.forEach { obj ->
-            val objectWidth = (obj.sprite.width * scale).roundToInt().coerceAtLeast(1)
-            val objectHeight = (obj.sprite.height * scale).roundToInt().coerceAtLeast(1)
-            drawImage(
-                image = obj.sprite.bitmap,
-                dstOffset = IntOffset(
-                    (origin.x + obj.offset.x * scale).roundToInt(),
-                    (origin.y + obj.offset.y * scale).roundToInt(),
-                ),
-                dstSize = IntSize(objectWidth, objectHeight),
-            )
-        }
-    }
 }

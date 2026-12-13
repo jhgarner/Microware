@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.example.microware.APP_VERSION
+import com.example.microware.AdminMode
+import com.example.microware.adminMode
 import com.example.microware.community.Banner
 import com.example.microware.community.DrawBanner
 import com.example.microware.community.defaultBanner
@@ -50,12 +53,12 @@ enum class HomeNavigation { Editor, Play, Community }
 fun Home(navigate: (HomeNavigation) -> Unit) {
     var importantMessage by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     LaunchedEffect(Unit) {
-        val version = runCatching { getVersion() }.getOrElse { "" }
-        if (version == "" || version.length > 12) {
+        val server = runCatching { getVersion() }.getOrNull()
+        if (server == null || server.version.length > 12) {
             importantMessage = {
-                Text("The server is not responding. The app will probably not work. $version")
+                Text("The server is not responding. The app will probably not work. ${server?.version.orEmpty()}")
             }
-        } else if (version != APP_VERSION) {
+        } else if (server.version != APP_VERSION) {
             importantMessage = {
                 val uriHandler = LocalUriHandler.current
                 Text("To continue, update your app by downloading the latest apk file. The app will likely crash without it.")
@@ -63,6 +66,8 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
                     Text("Open Github to update")
                 }
             }
+        } else if (server.isAdmin && adminMode == AdminMode.Unavailable) {
+            adminMode = AdminMode.Off
         }
     }
     if (importantMessage != null) {
@@ -74,8 +79,21 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
             }
         }
     }
-    Banners()
+    Box(Modifier.fillMaxSize()) {
+        Banners()
+        HomeButtons(navigate)
+        AdminToggle(
+            mode = adminMode,
+            onModeChange = { adminMode = it },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = insets.rightDp(), bottom = insets.bottomDp()),
+        )
+    }
+}
 
+@Composable
+private fun HomeButtons(navigate: (HomeNavigation) -> Unit) {
     Column(
         modifier = Modifier.padding(
             start = insets.leftDp(),

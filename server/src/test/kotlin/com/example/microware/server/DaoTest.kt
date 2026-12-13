@@ -45,7 +45,7 @@ class DaoTest {
                 Tables.Obj,
             )
 
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val defaultFlags = Dao.saveExperienceMetadata(
                 user,
@@ -113,12 +113,103 @@ class DaoTest {
     }
 
     @Test
+    fun onlyCommunityOwnersManageExperiences() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(
+                Tables.Sprite,
+                Tables.User,
+                Tables.Community,
+                Tables.CommunityUserJoin,
+                Tables.Experience,
+                Tables.ExperienceGameJoin,
+                Tables.Game,
+                Tables.Trigger,
+                Tables.Action,
+                Tables.Obj,
+            )
+
+            val owner = Caller(Uuid.random())
+            val member = Caller(Uuid.random())
+            val communityId = Dao.createCommunity(owner).value
+            Dao.joinCommunity(member, Dao.getCommunityMetadata(owner).single().code)
+            assertTrue(Dao.getCommunityMetadata(owner).single().owned)
+            assertFalse(Dao.getCommunityMetadata(member).single().owned)
+
+            assertFailsWith<IllegalArgumentException> {
+                Dao.saveExperienceMetadata(member, SaveExperienceMetadata(null, communityId, banner()))
+            }
+            val hidden = Dao.saveExperienceMetadata(
+                owner,
+                SaveExperienceMetadata(null, communityId, banner(), playable = false),
+            ).value
+            val gameId = Dao.publishGame(member, hidden, emptyGame()).value
+
+            assertEquals(listOf(gameId), Dao.experienceGames(owner, hidden).map { it.id })
+            assertFailsWith<IllegalArgumentException> { Dao.experienceGames(member, hidden) }
+
+            Dao.saveExperienceMetadata(owner, SaveExperienceMetadata(hidden, communityId, banner()))
+            assertEquals(listOf(gameId), Dao.experienceGames(member, hidden).map { it.id })
+
+            Dao.unpublishGame(owner, hidden, gameId)
+            assertTrue(Dao.experienceGames(member, hidden).isEmpty())
+        }
+    }
+
+    @Test
+    fun adminsInAdminModeOwnEveryCommunityAndGame() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(Tables.Admin, *gameTables)
+
+            val owner = Caller(Uuid.random())
+            val admin = Caller(Uuid.random())
+            val adminMode = admin.copy(adminMode = true)
+            Tables.Admin.insert { it[user] = Dao.createUser(admin.uuid) }
+            val communityId = Dao.createCommunity(owner).value
+            val hidden = Dao.saveExperienceMetadata(
+                owner,
+                SaveExperienceMetadata(null, communityId, banner(), playable = false),
+            ).value
+            val gameId = Dao.publishGame(owner, hidden, emptyGame()).value
+
+            assertTrue(Dao.isAdmin(admin.uuid))
+            assertTrue(Dao.getCommunityMetadata(admin).isEmpty())
+            assertFailsWith<NoSuchElementException> { Dao.experienceGames(admin, hidden) }
+
+            assertTrue(Dao.getCommunityMetadata(adminMode).single().owned)
+            assertEquals(listOf(gameId), Dao.experienceGames(adminMode, hidden).map { it.id })
+            assertEquals(listOf(hidden), Dao.publishedAt(adminMode, gameId).map { it.value })
+            val edited = Model.Game(gameId, Model.World(emptyList()), emptyList())
+            assertEquals(gameId, Dao.publishGame(adminMode, hidden, edited).value)
+            Dao.saveExperienceMetadata(adminMode, SaveExperienceMetadata(hidden, communityId, banner()))
+            assertEquals(listOf(hidden), Dao.experiences(owner, communityId).map { it.id })
+
+            Dao.unpublishGame(adminMode, hidden, gameId)
+            assertTrue(Dao.experienceGames(owner, hidden).isEmpty())
+        }
+    }
+
+    @Test
+    fun onlyAdminsMayUseAdminMode() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(Tables.Admin, *gameTables)
+
+            val pretender = Caller(Uuid.random(), adminMode = true)
+
+            assertFalse(Dao.isAdmin(pretender.uuid))
+            assertFailsWith<IllegalArgumentException> { Dao.getCommunityMetadata(pretender) }
+        }
+    }
+
+    @Test
     fun existingExperienceRowsGainEnabledFlagsDuringMigration() {
         connectToDatabase()
         transaction {
             SchemaUtils.create(Tables.Sprite, Tables.User, Tables.Community, Tables.CommunityUserJoin)
 
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val bannerId = Tables.Community
                 .select(Tables.Community.banner)
@@ -154,7 +245,7 @@ class DaoTest {
         connectToDatabase()
         transaction {
             SchemaUtils.create(*gameTables)
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val experienceId = Dao.saveExperienceMetadata(
                 user,
@@ -193,7 +284,7 @@ class DaoTest {
         connectToDatabase()
         transaction {
             SchemaUtils.create(*gameTables)
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val experienceId = Dao.saveExperienceMetadata(
                 user,
@@ -237,7 +328,7 @@ class DaoTest {
         connectToDatabase()
         transaction {
             SchemaUtils.create(*gameTables)
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val experienceId = Dao.saveExperienceMetadata(
                 user,
@@ -284,7 +375,7 @@ class DaoTest {
                 LegacyTrigger,
                 LegacyAction,
             )
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val experienceId = Dao.saveExperienceMetadata(
                 user,
@@ -375,7 +466,7 @@ class DaoTest {
         connectToDatabase()
         transaction {
             SchemaUtils.create(*gameTables)
-            val (alice, bob) = List(2) { Uuid.random() }
+            val (alice, bob) = List(2) { Caller(Uuid.random()) }
             val aliceCommunity = Dao.createCommunity(alice).value
             Dao.createCommunity(bob)
             val experienceId = Dao.saveExperienceMetadata(
@@ -409,7 +500,7 @@ class DaoTest {
         connectToDatabase()
         transaction {
             SchemaUtils.create(*gameTables)
-            val user = Uuid.random()
+            val user = Caller(Uuid.random())
             val communityId = Dao.createCommunity(user).value
             val experienceId = Dao.saveExperienceMetadata(
                 user,
@@ -479,7 +570,7 @@ class DaoTest {
             assertEquals(banner.value, Sprites.intern(banner()).value)
             assertEquals(
                 avatar().pixels.toList(),
-                Dao.getCommunityMetadata(user).single().icon.pixels.toList(),
+                Dao.getCommunityMetadata(Caller(user)).single().icon.pixels.toList(),
             )
         }
     }

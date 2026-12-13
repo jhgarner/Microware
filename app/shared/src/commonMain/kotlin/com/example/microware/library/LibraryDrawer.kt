@@ -62,7 +62,7 @@ internal fun <T : Identifiable<T>> BoxWithConstraintsScope.LibraryDrawer(
         contentPadding = 0.dp,
     ) { gameDragSource ->
         if (locked) {
-            ShelvesPanel(locked = true, onLockedChange = { locked = it }) { shelf ->
+            ShelvesPanel(library.available, locked = true, onLockedChange = { locked = it }) { shelf ->
                 library.look.Grid(
                     items = library.shelves[shelf],
                     dragSource = gameDragSource,
@@ -84,6 +84,7 @@ private fun <T : Identifiable<T>> UnlockedLibrary(library: Library<T>, onLock: (
 
     DrawerSubscreen(Modifier.dragObserver(controller)) {
         ShelvesPanel(
+            shelves = library.available,
             locked = false,
             onLockedChange = { if (it) onLock() },
             bottomGap = HandleSize + TrashGap,
@@ -119,6 +120,7 @@ private fun <T : Identifiable<T>> UnlockedLibrary(library: Library<T>, onLock: (
 
 @Composable
 private fun ShelvesPanel(
+    shelves: List<Shelf>,
     locked: Boolean,
     onLockedChange: (Boolean) -> Unit,
     bottomGap: Dp = 0.dp,
@@ -136,7 +138,7 @@ private fun ShelvesPanel(
             .padding(12.dp),
     ) {
         LockSwitch(locked, onLockedChange)
-        Shelf.entries.forEach { each ->
+        shelves.forEach { each ->
             ShelfIcon(each)
             Box(Modifier.weight(1f).fillMaxWidth()) { shelf(each) }
         }

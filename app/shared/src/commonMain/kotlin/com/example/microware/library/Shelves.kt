@@ -33,5 +33,5 @@ data class Shelves<T : Identifiable<T>>(
     fun moving(id: Id, shelf: Shelf, index: Int): Shelves<T> =
         placing(this[shelf].first { it.id == id }, shelf, index)
 
-    fun saving(item: T): Shelves<T> = placing(item.newId(), Shelf.Local, local.size)
+    fun saving(item: T, shelf: Shelf): Shelves<T> = placing(item.newId(), shelf, this[shelf].size)
 }

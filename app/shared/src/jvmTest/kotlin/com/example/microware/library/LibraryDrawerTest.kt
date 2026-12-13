@@ -59,7 +59,7 @@ class LibraryDrawerTest {
                     state = DrawerHandleState.Expanded(HandleEdge.Right, game),
                     gameDragTarget = game,
                     setExpanded = {},
-                    library = Library(local.value, { local.value = it }, global, look),
+                    library = Library(global, look, LocalShelf(local.value) { local.value = it }),
                 )
             }
         }

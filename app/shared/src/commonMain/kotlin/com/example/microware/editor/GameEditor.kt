@@ -42,6 +42,7 @@ import com.example.microware.game.runtime.Player
 import com.example.microware.library.GlobalLogics
 import com.example.microware.library.GlobalObjects
 import com.example.microware.library.Library
+import com.example.microware.library.LocalShelf
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.ButtonHandle
 import com.example.microware.ui.components.HandleType
@@ -210,10 +211,11 @@ fun BoxWithConstraintsScope.GameEditor(
                 willBeDeleted = worldEditorState.mutableWillBeDeleted,
                 world = game.world,
                 library = Library(
-                    local = game.library.objects,
-                    saveLocal = { objects -> handler(LibraryEvent { it.copy(objects = objects) }) },
                     global = GlobalObjects,
                     look = ObjectLook,
+                    local = LocalShelf(game.library.objects) { objects ->
+                        handler(LibraryEvent { it.copy(objects = objects) })
+                    },
                 ),
                 handler = handler,
                 dragSource = when (toolbarPage) {
@@ -227,10 +229,11 @@ fun BoxWithConstraintsScope.GameEditor(
                 willBeDeleted = logicEditorState.willBeDeleted,
                 usedTags = game.world.usedTags,
                 library = Library(
-                    local = game.library.logics,
-                    saveLocal = { logics -> handler(LibraryEvent { it.copy(logics = logics) }) },
                     global = GlobalLogics,
                     look = LogicLook,
+                    local = LocalShelf(game.library.logics) { logics ->
+                        handler(LibraryEvent { it.copy(logics = logics) })
+                    },
                 ),
                 handler = handler,
             )

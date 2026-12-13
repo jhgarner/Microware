@@ -102,7 +102,7 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
     val libraryState: DrawerHandleState<T, DragSource<T>>? = when {
         offer != null -> DrawerHandleState.Dragging(
             dragTarget,
-            onGiven = { library.update { saving(it.item) } },
+            onGiven = { library.save(it.item) },
         )
 
         dragSource == null -> null

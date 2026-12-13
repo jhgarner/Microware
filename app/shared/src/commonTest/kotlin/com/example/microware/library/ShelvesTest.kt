@@ -37,8 +37,8 @@ class ShelvesTest {
     }
 
     @Test
-    fun savingAddsACopyToTheEndOfTheLocalShelf() {
-        val saved = shelves.saving(c)
+    fun savingAddsACopyToTheEndOfAShelf() {
+        val saved = shelves.saving(c, Shelf.Local)
 
         assertEquals(listOf("a", "b", "c") to listOf("c"), saved.titles())
         assertNotEquals(c.id, saved.local.last().id)

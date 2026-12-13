@@ -42,7 +42,17 @@ import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.uuid.Uuid
 
 object Dao {
-    fun withUser(userUuid: Uuid): EntityID<Long> = Tables.User
+    fun isAdmin(uuid: Uuid): Boolean = !(Tables.Admin innerJoin Tables.User)
+        .select(Tables.Admin.user)
+        .where { isUser(uuid) }
+        .empty()
+
+    private fun requester(caller: Caller): Requester {
+        require(!caller.adminMode || isAdmin(caller.uuid)) { "Only admins may use admin mode" }
+        return Requester(withUser(caller.uuid), caller.adminMode)
+    }
+
+    private fun withUser(userUuid: Uuid): EntityID<Long> = Tables.User
         .select(Tables.User.id)
         .where { isUser(userUuid) }
         .map { it[Tables.User.id] }
@@ -56,8 +66,8 @@ object Dao {
         }
     }
 
-    fun createCommunity(userUuid: Uuid): EntityID<Long> {
-        val userId = withUser(userUuid)
+    fun createCommunity(caller: Caller): EntityID<Long> {
+        val userId = requester(caller).id
         val avatarSprite = Sprite(32, 32, ByteArray(640))
         val bannerSprite = Sprite(128, 32, ByteArray(2560))
         val communityId = Tables.Community.insertAndGetId {
@@ -73,10 +83,10 @@ object Dao {
         return communityId
     }
 
-    fun updateCommunityAvatar(userUuid: Uuid, communityId: Long, newAvatar: Sprite) {
-        val userId = withUser(userUuid)
+    fun updateCommunityAvatar(caller: Caller, communityId: Long, newAvatar: Sprite) {
+        val user = requester(caller)
         val oldAvatar = Tables.Community.select(Tables.Community.avatar)
-            .where((Tables.Community.id eq communityId) and (Tables.Community.owner eq userId))
+            .where((Tables.Community.id eq communityId) and user.owns(Tables.Community.owner))
             .first()[Tables.Community.avatar]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
             it[avatar] = Sprites.intern(newAvatar)
@@ -84,10 +94,10 @@ object Dao {
         Sprites.release(listOf(oldAvatar))
     }
 
-    fun updateCommunityBanner(userUuid: Uuid, communityId: Long, newBanner: Sprite) {
-        val userId = withUser(userUuid)
+    fun updateCommunityBanner(caller: Caller, communityId: Long, newBanner: Sprite) {
+        val user = requester(caller)
         val oldBanner = Tables.Community.select(Tables.Community.banner)
-            .where((Tables.Community.id eq communityId) and (Tables.Community.owner eq userId))
+            .where((Tables.Community.id eq communityId) and user.owns(Tables.Community.owner))
             .first()[Tables.Community.banner]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
             it[banner] = Sprites.intern(newBanner)
@@ -95,17 +105,17 @@ object Dao {
         Sprites.release(listOf(oldBanner))
     }
 
-    fun updateDurableId(userUuid: Uuid, communityId: Long, newDurableId: Long) {
-        val userId = withUser(userUuid)
-        Tables.Community.update(where = { (Tables.Community.id eq communityId) and (Tables.Community.owner eq userId) }) {
+    fun updateDurableId(caller: Caller, communityId: Long, newDurableId: Long) {
+        val user = requester(caller)
+        Tables.Community.update(where = { (Tables.Community.id eq communityId) and user.owns(Tables.Community.owner) }) {
             it[durableId] = newDurableId
         }
     }
 
-    fun getBanners(userUuid: Uuid): List<Sprite> {
-        val userId = withUser(userUuid)
+    fun getBanners(caller: Caller): List<Sprite> {
+        val user = requester(caller)
         val bannerTable = Tables.Sprite.alias("banners")
-        return (Tables.Community innerJoin Tables.CommunityUserJoin)
+        return Tables.Community
             .join(
                 otherTable = bannerTable,
                 joinType = JoinType.INNER,
@@ -117,16 +127,16 @@ object Dao {
                 bannerTable[Tables.Sprite.height],
                 bannerTable[Tables.Sprite.pixels],
             )
-            .where(Tables.CommunityUserJoin.user eq userId)
+            .where(user.isMemberOf(Tables.Community.id))
             .map { it.toSprite(bannerTable) }
             .toList()
     }
 
-    fun getCommunityMetadata(userUuid: Uuid): List<CommunityMetadata> {
-        val user = withUser(userUuid)
+    fun getCommunityMetadata(caller: Caller): List<CommunityMetadata> {
+        val user = requester(caller)
         val bannerTable = Tables.Sprite.alias("banners")
         val avatarTable = Tables.Sprite.alias("avatars")
-        return (Tables.Community innerJoin Tables.CommunityUserJoin)
+        return Tables.Community
             .join(
                 otherTable = bannerTable,
                 joinType = JoinType.INNER,
@@ -142,6 +152,7 @@ object Dao {
             .select(
                 Tables.Community.id,
                 Tables.Community.durableId,
+                Tables.Community.owner,
                 avatarTable[Tables.Sprite.width],
                 avatarTable[Tables.Sprite.height],
                 avatarTable[Tables.Sprite.pixels],
@@ -149,19 +160,20 @@ object Dao {
                 bannerTable[Tables.Sprite.height],
                 bannerTable[Tables.Sprite.pixels],
             )
-            .where(Tables.CommunityUserJoin.user eq user)
+            .where(user.isMemberOf(Tables.Community.id))
             .map {
                 CommunityMetadata(
                     id = it[Tables.Community.id].value,
                     code = it[Tables.Community.durableId],
                     icon = it.toSprite(avatarTable),
                     banner = it.toSprite(bannerTable),
+                    owned = user.owns(it[Tables.Community.owner]),
                 )
             }
     }
 
-    fun joinCommunity(userUuid: Uuid, communityDurableId: Long): EntityID<Long> {
-        val userId = withUser(userUuid)
+    fun joinCommunity(caller: Caller, communityDurableId: Long): EntityID<Long> {
+        val userId = requester(caller).id
         val communityId = Tables.Community.select(Tables.Community.id)
             .where(Tables.Community.durableId eq communityDurableId)
             .first()[Tables.Community.id]
@@ -172,10 +184,10 @@ object Dao {
         return communityId
     }
 
-    fun experiences(userUuid: Uuid, communityId: Long): List<Experience> {
-        val userId = withUser(userUuid)
+    fun experiences(caller: Caller, communityId: Long): List<Experience> {
+        val user = requester(caller)
         val experienceRows =
-            (Tables.Community innerJoin Tables.Experience innerJoin Tables.CommunityUserJoin leftJoin Tables.ExperienceGameJoin)
+            (Tables.Experience leftJoin Tables.ExperienceGameJoin)
                 .join(
                     otherTable = Tables.Game,
                     joinType = JoinType.LEFT,
@@ -183,8 +195,8 @@ object Dao {
                     otherColumn = Tables.Game.id,
                 )
                 .selectAll()
-                .where { Tables.CommunityUserJoin.user eq userId }
-                .andWhere { Tables.Community.id eq communityId }
+                .where { user.isMemberOf(Tables.Experience.community) }
+                .andWhere { Tables.Experience.community eq communityId }
                 .andWhere { Tables.Experience.playable eq true }
                 .orderBy(
                     Tables.Experience.index to SortOrder.ASC,
@@ -205,6 +217,40 @@ object Dao {
             .where { Tables.Sprite.id inList bannerIds }
             .associate { row -> row[Tables.Sprite.id].value to row.toSprite() }
 
+        val gamesById = loadGames(gameIds)
+
+        return experienceRows
+            .groupBy { it[Tables.Experience.id].value }
+            .map { (experienceId, rows) ->
+                val firstRow = rows.first()
+                Experience(
+                    id = experienceId,
+                    banner = bannersById[firstRow[Tables.Experience.banner].value]
+                        ?: Sprite(10, 10, ByteArray(100)),
+                    games = rows
+                        .mapNotNull { row -> row.getOrNull(Tables.Game.id) }
+                        .distinct()
+                        .mapNotNull { gamesById[it.value] },
+                )
+            }
+    }
+
+    fun experienceGames(caller: Caller, experienceId: Long): List<Game> {
+        val user = requester(caller)
+        val experience = (Tables.Experience innerJoin Tables.Community)
+            .select(Tables.Experience.playable, Tables.Community.owner)
+            .where { (Tables.Experience.id eq experienceId) and user.isMemberOf(Tables.Community.id) }
+            .first()
+        require(experience[Tables.Experience.playable] || user.owns(experience[Tables.Community.owner]))
+        val gameIds = Tables.ExperienceGameJoin
+            .select(Tables.ExperienceGameJoin.game)
+            .where { Tables.ExperienceGameJoin.experience eq experienceId }
+            .map { it[Tables.ExperienceGameJoin.game] }
+        val gamesById = loadGames(gameIds)
+        return gameIds.mapNotNull { gamesById[it.value] }
+    }
+
+    private fun loadGames(gameIds: List<EntityID<Long>>): Map<Long, Game> {
         val objectsByContents = if (gameIds.isEmpty()) {
             emptyMap()
         } else {
@@ -263,7 +309,7 @@ object Dao {
                 }
             }
 
-        val gamesById = gameIds.associate { gameId ->
+        return gameIds.associate { gameId ->
             val game = Contents(gameId.value, shelved = false)
             val library = Contents(gameId.value, shelved = true)
             gameId.value to Game(
@@ -276,21 +322,6 @@ object Dao {
                 ),
             )
         }
-
-        return experienceRows
-            .groupBy { it[Tables.Experience.id].value }
-            .map { (experienceId, rows) ->
-                val firstRow = rows.first()
-                Experience(
-                    id = experienceId,
-                    banner = bannersById[firstRow[Tables.Experience.banner].value]
-                        ?: Sprite(10, 10, ByteArray(100)),
-                    games = rows
-                        .mapNotNull { row -> row.getOrNull(Tables.Game.id) }
-                        .distinct()
-                        .mapNotNull { gamesById[it.value] },
-                )
-            }
     }
 
     fun getSprite(spriteId: EntityID<Long>): Sprite = Tables.Sprite
@@ -300,17 +331,16 @@ object Dao {
         .firstOrNull()
         ?: Sprite(10, 10, ByteArray(100))
 
-    fun publishGame(uuid: Uuid, experienceId: Long, game: Game): EntityID<Long> {
-        val userId = withUser(uuid)
-        val isUserMember =
-            !(Tables.Experience innerJoin Tables.Community innerJoin Tables.CommunityUserJoin)
-                .select(Tables.CommunityUserJoin.user)
-                .where { Tables.CommunityUserJoin.user eq userId }
-                .andWhere { Tables.Experience.id eq experienceId }
-                .andWhere { Tables.Experience.publishable eq true }
-                .empty()
+    fun publishGame(caller: Caller, experienceId: Long, game: Game): EntityID<Long> {
+        val user = requester(caller)
+        val isUserMember = !Tables.Experience
+            .select(Tables.Experience.id)
+            .where { user.isMemberOf(Tables.Experience.community) }
+            .andWhere { Tables.Experience.id eq experienceId }
+            .andWhere { Tables.Experience.publishable eq true }
+            .empty()
         require(isUserMember)
-        val gameId = writeGame(userId, game)
+        val gameId = writeGame(user, game)
         Tables.ExperienceGameJoin.insertIgnore {
             it[experience] = experienceId
             it[this.game] = gameId
@@ -318,28 +348,28 @@ object Dao {
         return gameId
     }
 
-    fun publishedAt(uuid: Uuid, gameId: Long): List<EntityID<Long>> {
-        val userId = withUser(uuid)
+    fun publishedAt(caller: Caller, gameId: Long): List<EntityID<Long>> {
+        val user = requester(caller)
         val owner = Tables.Game
             .select(Tables.Game.owner)
             .where(Tables.Game.id eq gameId)
             .firstOrNull()?.get(Tables.Game.owner)
-        if (owner != userId) return listOf()
+        if (owner == null || !user.owns(owner)) return listOf()
         return Tables.ExperienceGameJoin
             .select(Tables.ExperienceGameJoin.experience)
             .where(Tables.ExperienceGameJoin.game eq gameId)
             .map { it[Tables.ExperienceGameJoin.experience] }
     }
 
-    fun getExperienceMetadatas(uuid: Uuid, communityId: Long): List<ExperienceMetadata> {
-        val userId = withUser(uuid)
-        val isUserMember = !Tables.CommunityUserJoin
-            .select(Tables.CommunityUserJoin.user)
-            .where { Tables.CommunityUserJoin.user eq userId }
-            .andWhere { Tables.CommunityUserJoin.community eq communityId }
+    fun getExperienceMetadatas(caller: Caller, communityId: Long): List<ExperienceMetadata> {
+        val user = requester(caller)
+        val isUserMember = !Tables.Community
+            .select(Tables.Community.id)
+            .where { user.isMemberOf(Tables.Community.id) }
+            .andWhere { Tables.Community.id eq communityId }
             .empty()
         require(isUserMember)
-        return (Tables.Community innerJoin Tables.CommunityUserJoin innerJoin Tables.Experience)
+        return Tables.Experience
             .join(
                 onColumn = Tables.Experience.banner,
                 otherTable = Tables.Sprite,
@@ -355,8 +385,7 @@ object Dao {
                 Tables.Experience.playable,
                 Tables.Experience.publishable,
             )
-            .where(Tables.Community.id eq communityId)
-            .andWhere { Tables.CommunityUserJoin.user eq userId }
+            .where(Tables.Experience.community eq communityId)
             .orderBy(Tables.Experience.index to SortOrder.ASC)
             .map {
                 ExperienceMetadata(
@@ -369,17 +398,12 @@ object Dao {
     }
 
     fun saveExperienceMetadata(
-        uuid: Uuid,
+        caller: Caller,
         metadata: SaveExperienceMetadata,
     ): EntityID<Long> {
-        val userId = withUser(uuid)
+        val user = requester(caller)
         val communityId = EntityID(metadata.communityId, Tables.Community)
-        val isCommunityMember = !Tables.CommunityUserJoin
-            .select(Tables.CommunityUserJoin.user)
-            .where { Tables.CommunityUserJoin.user eq userId }
-            .andWhere { Tables.CommunityUserJoin.community eq communityId }
-            .empty()
-        require(isCommunityMember)
+        require(isCommunityOwner(user, communityId))
 
         val newBanner = Sprites.intern(metadata.banner)
         val experienceId = metadata.id?.let { id ->
@@ -416,8 +440,8 @@ object Dao {
         return experienceId
     }
 
-    fun publishableExperiences(uuid: Uuid): List<PublishableExperience> {
-        val communities = getCommunityMetadata(uuid)
+    fun publishableExperiences(caller: Caller): List<PublishableExperience> {
+        val communities = getCommunityMetadata(caller)
         val experiencesByCommunityId = (Tables.Community innerJoin Tables.Experience)
             .join(
                 onColumn = Tables.Experience.banner,
@@ -457,23 +481,27 @@ object Dao {
             .filter { it.experiences.isNotEmpty() }
     }
 
-    fun unpublishGame(uuid: Uuid, experienceId: Long, gameId: Long) {
-        val userId = withUser(uuid)
-        val owner = Tables.Game
+    fun unpublishGame(caller: Caller, experienceId: Long, gameId: Long) {
+        val user = requester(caller)
+        val gameOwner = Tables.Game
             .select(Tables.Game.owner)
             .where(Tables.Game.id eq gameId)
             .first()[Tables.Game.owner]
-        require(owner == userId)
+        val communityId = Tables.Experience
+            .select(Tables.Experience.community)
+            .where(Tables.Experience.id eq experienceId)
+            .first()[Tables.Experience.community]
+        require(user.owns(gameOwner) || isCommunityOwner(user, communityId))
         Tables.ExperienceGameJoin.deleteWhere { (game eq gameId) and (experience eq experienceId) }
     }
 
-    private fun writeGame(userId: EntityID<Long>, game: Game): EntityID<Long> {
+    private fun writeGame(user: Requester, game: Game): EntityID<Long> {
         val gameId = game.id
         if (gameId != null) {
             val dbGame = Tables.Game.select(Tables.Game.owner)
                 .where(Tables.Game.id.eq(gameId))
                 .firstOrNull()
-            if (dbGame != null && userId == dbGame[Tables.Game.owner]) {
+            if (dbGame != null && user.owns(dbGame[Tables.Game.owner])) {
                 val oldSprites = Tables.Obj
                     .select(Tables.Obj.sprite)
                     .where { Tables.Obj.game eq gameId }
@@ -486,7 +514,7 @@ object Dao {
                 return gameEntityId
             }
         }
-        return createGame(userId, game)
+        return createGame(user.id, game)
     }
 
     private fun createGame(userId: EntityID<Long>, game: Game): EntityID<Long> {
@@ -578,6 +606,12 @@ object Dao {
             }
         }
     }
+
+    private fun isCommunityOwner(user: Requester, communityId: EntityID<Long>): Boolean =
+        !Tables.Community
+            .select(Tables.Community.id)
+            .where { (Tables.Community.id eq communityId) and user.owns(Tables.Community.owner) }
+            .empty()
 
     private fun isUser(uuid: Uuid): Op<Boolean> = uuid.toLongs { upper, lower ->
         (Tables.User.upper eq upper) and (Tables.User.lower eq lower)

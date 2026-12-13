@@ -136,14 +136,14 @@ internal fun GameStoreState.toStoredGames(): StoredGames = StoredGames(
     games = games.map(Game::toStoredGame),
 )
 
-private fun Game.toStoredGame(): StoredGame = StoredGame(
+internal fun Game.toStoredGame(): StoredGame = StoredGame(
     dbId = dbId,
     world = world.toStoredWorld(),
     logics = logics.map(Logic::toStoredLogic),
     library = library.toStoredLibrary(),
 )
 
-private fun StoredGame.toGame(): Game = Game(
+internal fun StoredGame.toGame(): Game = Game(
     dbId = dbId,
     world = world.toWorld(),
     logics = logics.map(GameStoredLogic::toLogic).toPersistentList(),

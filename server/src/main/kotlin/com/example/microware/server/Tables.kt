@@ -20,6 +20,13 @@ object Tables {
         }
     }
 
+    /** Users who may act as the owner of every community and game. */
+    object Admin : Table() {
+        val user = cascadeReference("user", User)
+
+        override val primaryKey = PrimaryKey(user)
+    }
+
     object Sprite : LongIdTable() {
         val hash = binary("hash", 32).uniqueIndex()
         val width = integer("width").check { it lessEq 128 }

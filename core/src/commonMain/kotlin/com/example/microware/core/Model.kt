@@ -107,6 +107,7 @@ object Model {
         val code: Long,
         val icon: Sprite,
         val banner: Sprite,
+        val owned: Boolean = false,
     ) {
         init {
             validateAvatar(icon.width, icon.height)

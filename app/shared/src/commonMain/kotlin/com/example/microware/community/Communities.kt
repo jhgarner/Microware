@@ -41,7 +41,8 @@ import io.ktor.http.HttpStatusCode
 
 private sealed interface CommunityPanel {
     data object Join : CommunityPanel
-    data class Edit(val draft: CommunityDraft, val experiences: Boolean = false) : CommunityPanel
+    data class Edit(val draft: CommunityDraft, val tab: CommunityTab = CommunityTab.Share) : CommunityPanel
+    data class Experience(val draft: ExperienceDraft, val owned: Boolean) : CommunityPanel
 }
 
 @Composable
@@ -53,6 +54,9 @@ fun Communities() {
             .map { it.toCommunityDraft() }
     }
     SystemBackHandler(enabled = panel.isNotEmpty()) { panel = panel.dropLast(1) }
+    fun replaceTop(updated: CommunityPanel) {
+        panel = panel.dropLast(1) + updated
+    }
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -128,21 +132,31 @@ fun Communities() {
             is CommunityPanel.Edit -> {
                 CommunityEditor(
                     draft = currentPanel.draft,
-                    onChange = { updated ->
-                        panel = panel.dropLast(1) + currentPanel.copy(draft = updated)
-                    },
-                    onCreate = { draft ->
+                    tab = currentPanel.tab,
+                    onTabChange = { replaceTop(currentPanel.copy(tab = it)) },
+                    onChange = { replaceTop(currentPanel.copy(draft = it)) },
+                    onSave = { draft ->
                         val serverId = draft.serverId ?: createCommunity()
                         val status =
                             updateCommunity(serverId, DurableId(), draft.avatar, draft.banner)
                         if (status == HttpStatusCode.OK) panel = listOf()
                         refresh++
                     },
-                    onExperiencesTabChanged = { showing ->
-                        panel = panel.dropLast(1) + currentPanel.copy(experiences = showing)
+                    onOpenExperience = {
+                        panel += listOf(CommunityPanel.Experience(it, currentPanel.draft.owned))
                     },
                 )
-                if (!currentPanel.experiences) ButtonHandle(HandleType.Edit)
+                if (currentPanel.tab != CommunityTab.Experiences) ButtonHandle(HandleType.Edit)
+            }
+
+            is CommunityPanel.Experience -> {
+                ExperiencePage(
+                    draft = currentPanel.draft,
+                    owned = currentPanel.owned,
+                    onChange = { replaceTop(currentPanel.copy(draft = it)) },
+                    onSaved = { panel = panel.dropLast(1) },
+                )
+                ButtonHandle(HandleType.Edit)
             }
         }
     }

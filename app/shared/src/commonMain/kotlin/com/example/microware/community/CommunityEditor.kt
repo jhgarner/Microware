@@ -13,25 +13,15 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.core.AvatarHeight
 import com.example.microware.core.AvatarWidth
 import com.example.microware.core.BannerHeight
 import com.example.microware.core.BannerWidth
 import com.example.microware.core.Model
-import com.example.microware.editor.sprite.EditableCanvas
-import com.example.microware.editor.sprite.SpriteEditorTool
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.ui.components.IconButton
@@ -42,14 +32,13 @@ import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.insetPadding
 import kotlinx.coroutines.launch
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 internal data class CommunityDraft(
     val serverId: Long?,
     val code: DurableId,
     val avatar: Avatar,
     val banner: Banner,
+    val owned: Boolean,
     override val id: Id,
 ) : Identifiable<CommunityDraft> {
     override val self: CommunityDraft get() = this
@@ -62,6 +51,7 @@ internal fun Model.CommunityMetadata.toCommunityDraft() = CommunityDraft(
     code = DurableId(code),
     avatar = Avatar(icon.load()),
     banner = Banner(banner.load()),
+    owned = owned,
     id = Identifiable.nextId(),
 )
 
@@ -70,25 +60,27 @@ internal fun newCommunityDraft() = CommunityDraft(
     code = DurableId(),
     avatar = Avatar(Sprite.empty(AvatarWidth, AvatarHeight)),
     banner = Banner(Sprite.empty(BannerWidth, BannerHeight)),
+    owned = true,
     id = Identifiable.nextId(),
 )
 
-private sealed interface Tab {
-    object Share : Tab
-    object Experiences : Tab
-    data class Artwork(val style: CommunityArtwork) : Tab
+internal sealed interface CommunityTab {
+    data object Share : CommunityTab
+    data object Experiences : CommunityTab
+    data class Artwork(val style: CommunityArtwork) : CommunityTab
 }
 
-private enum class CommunityArtwork { Avatar, Banner }
+internal enum class CommunityArtwork { Avatar, Banner }
 
 @Composable
 internal fun CommunityEditor(
     draft: CommunityDraft,
+    tab: CommunityTab,
+    onTabChange: (CommunityTab) -> Unit,
     onChange: (CommunityDraft) -> Unit,
-    onCreate: suspend (CommunityDraft) -> Unit,
-    onExperiencesTabChanged: (Boolean) -> Unit = {},
+    onSave: suspend (CommunityDraft) -> Unit,
+    onOpenExperience: (ExperienceDraft) -> Unit,
 ) {
-    var tab by remember(draft.id) { mutableStateOf<Tab>(Tab.Share) }
     val scope = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -97,53 +89,39 @@ internal fun CommunityEditor(
         ) {
             IconButton(
                 modifier = Modifier.size(64.dp),
-                selected = tab == Tab.Share,
-                onClick = {
-                    tab = Tab.Share
-                    onExperiencesTabChanged(false)
-                },
+                selected = tab == CommunityTab.Share,
+                onClick = { onTabChange(CommunityTab.Share) },
             ) { drawQrCode() }
             IconButton(
-                description = "Edit community experiences",
+                description = "Community experiences",
                 modifier = Modifier.size(64.dp),
-                selected = tab == Tab.Experiences,
-                onClick = {
-                    tab = Tab.Experiences
-                    onExperiencesTabChanged(true)
-                },
+                selected = tab == CommunityTab.Experiences,
+                onClick = { onTabChange(CommunityTab.Experiences) },
             ) { drawPlayIcon() }
-            ArtworkButton(
-                description = "Edit community avatar",
-                sprite = draft.avatar.sprite,
-                selected = tab == Tab.Artwork(CommunityArtwork.Avatar),
-                onClick = {
-                    tab = Tab.Artwork(CommunityArtwork.Avatar)
-                    onExperiencesTabChanged(false)
-                },
-            )
-            ArtworkButton(
-                description = "Edit community banner",
-                sprite = draft.banner.sprite,
-                selected = tab == Tab.Artwork(CommunityArtwork.Banner),
-                onClick = {
-                    tab = Tab.Artwork(CommunityArtwork.Banner)
-                    onExperiencesTabChanged(false)
-                },
-            )
+            for (artwork in CommunityArtwork.entries) {
+                ArtworkButton(
+                    description = "Community ${artwork.name.lowercase()}",
+                    sprite = draft.sprite(artwork),
+                    selected = tab == CommunityTab.Artwork(artwork),
+                    onClick = { onTabChange(CommunityTab.Artwork(artwork)) },
+                )
+            }
 
-            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                IconButton(
-                    description = "Save community",
-                    modifier = Modifier.size(64.dp),
-                    onClick = { scope.launch { onCreate(draft) } },
-                ) {
-                    drawSaveIcon(it)
+            if (draft.owned) {
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    IconButton(
+                        description = "Save community",
+                        modifier = Modifier.size(64.dp),
+                        onClick = { scope.launch { onSave(draft) } },
+                    ) {
+                        drawSaveIcon(it)
+                    }
                 }
             }
         }
 
-        when (val tab = tab) {
-            Tab.Share -> Column(
+        when (tab) {
+            CommunityTab.Share -> Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -162,33 +140,29 @@ internal fun CommunityEditor(
                 }
             }
 
-            is Tab.Artwork -> {
-                val sprite = when (tab.style) {
-                    CommunityArtwork.Avatar -> draft.avatar.sprite
-                    CommunityArtwork.Banner -> draft.banner.sprite
-                }
-                EditableCanvas(
-                    sprite = sprite,
-                    commit = { edited ->
-                        onChange(
-                            when (tab.style) {
-                                CommunityArtwork.Avatar -> draft.copy(avatar = Avatar(edited))
-                                CommunityArtwork.Banner -> draft.copy(banner = Banner(edited))
-                            },
-                        )
-                    },
-                    resize = { _, _ -> },
-                    modifier = Modifier.weight(1f),
-                    editorKey = draft.id,
-                    tools = listOf(SpriteEditorTool.Pen, SpriteEditorTool.Bucket, SpriteEditorTool.Select),
-                    showLogicTagPicker = false,
-                    positionEditor = {},
-                )
-            }
+            is CommunityTab.Artwork -> ArtworkCanvas(
+                sprite = draft.sprite(tab.style),
+                editorKey = draft.id,
+                onEdit = { edited: Sprite -> onChange(draft.withArtwork(tab.style, edited)) }
+                    .takeIf { draft.owned },
+                modifier = Modifier.weight(1f),
+            )
 
-            Tab.Experiences -> CommunityExperiences(draft.serverId)
+            CommunityTab.Experiences -> draft.serverId?.let { communityId ->
+                CommunityExperiences(communityId, draft.owned, onOpenExperience)
+            }
         }
     }
+}
+
+private fun CommunityDraft.sprite(artwork: CommunityArtwork) = when (artwork) {
+    CommunityArtwork.Avatar -> avatar.sprite
+    CommunityArtwork.Banner -> banner.sprite
+}
+
+private fun CommunityDraft.withArtwork(artwork: CommunityArtwork, sprite: Sprite) = when (artwork) {
+    CommunityArtwork.Avatar -> copy(avatar = Avatar(sprite))
+    CommunityArtwork.Banner -> copy(banner = Banner(sprite))
 }
 
 @Composable
@@ -204,21 +178,6 @@ private fun ArtworkButton(
         selected = selected,
         onClick = onClick,
     ) {
-        drawCommunityArtwork(sprite)
+        drawFitted(sprite)
     }
-}
-
-private fun DrawScope.drawCommunityArtwork(sprite: Sprite) {
-    val scale = min(size.width / sprite.width, size.height / sprite.height)
-    val width = (sprite.width * scale).roundToInt()
-    val height = (sprite.height * scale).roundToInt()
-    drawImage(
-        image = sprite.bitmap,
-        dstOffset = IntOffset(
-            ((size.width - width) / 2f).roundToInt(),
-            ((size.height - height) / 2f).roundToInt(),
-        ),
-        dstSize = IntSize(width, height),
-        filterQuality = FilterQuality.None,
-    )
 }

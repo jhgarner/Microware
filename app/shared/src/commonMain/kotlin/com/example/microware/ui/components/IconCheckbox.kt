@@ -26,12 +26,13 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawPublishIcon
+import com.example.microware.util.runMaybe
 
 @Composable
 internal fun IconCheckbox(
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     icon: DrawScope.() -> Unit,
 ) {
@@ -40,7 +41,9 @@ internal fun IconCheckbox(
             .padding(4.dp)
             .background(Palette.OffWhite.color)
             .border(2.dp, Palette.Black.color)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .runMaybe(onCheckedChange) {
+                toggleable(value = checked, role = Role.Checkbox, onValueChange = it)
+            }
             .semantics { contentDescription = description }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,

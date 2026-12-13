@@ -3,11 +3,13 @@ package com.example.microware
 import com.example.microware.community.Avatar
 import com.example.microware.community.Banner
 import com.example.microware.community.DurableId
+import com.example.microware.core.Headers
 import com.example.microware.core.Model
 import com.example.microware.game.model.Game
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
@@ -36,28 +38,46 @@ private fun URLBuilder.server(path: String) {
     path(path)
 }
 
-suspend fun getVersion(): String = client.query {
-    url { server("version") }
-}.body()
+private fun HttpRequestBuilder.asUser() {
+    header(Headers.USER, user.uuid.toHexString())
+    if (adminMode == AdminMode.On) header(Headers.ADMIN_MODE, "true")
+}
+
+class ServerVersion(val version: String, val isAdmin: Boolean)
+
+suspend fun getVersion(): ServerVersion {
+    val response = client.query {
+        url { server("version") }
+        asUser()
+    }
+    return ServerVersion(response.body(), isAdmin = response.headers[Headers.ADMIN] == "true")
+}
 
 suspend fun getBanners(): List<Model.Sprite> = client.query {
     url { server("banners") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
 }.body()
 
 suspend fun getExperienceMetadatas(communityId: Long): List<Model.ExperienceMetadata> =
     client.query {
         url { server("experienceMetadatas") }
-        this.header("userUuid", user.uuid.toHexString())
+        asUser()
         contentType(ContentType.Application.Json)
         setBody(communityId)
     }.body()
 
 suspend fun getExperiences(communityId: Long): List<Model.Experience> = client.query {
     url { server("experiences") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(communityId)
+}.body()
+
+suspend fun getExperienceGames(experienceId: Long): List<Model.Game> = client.query {
+    url { server("experienceGames") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(experienceId)
 }.body()
 
 suspend fun saveExperienceMetadata(
@@ -68,52 +88,52 @@ suspend fun saveExperienceMetadata(
     publishable: Boolean,
 ): Long = client.post {
     url { server("experienceMetadata") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(Model.SaveExperienceMetadata(id, communityId, banner.sprite.toModel(), playable, publishable))
 }.body()
 
 suspend fun publishGame(experienceId: Long, game: Game): Long = client.post {
     url { server("publish") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(Model.Publish(game.toModel(), experienceId))
 }.body()
 
 suspend fun publishableExperiences(): List<Model.PublishableExperience> = client.query {
     url { server("publishableExperiences") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
 }.body()
 
 suspend fun publishedAt(gameId: Long): List<Long> = client.query {
     url { server("publishedAt") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(gameId)
 }.body()
 
 suspend fun unpublishGame(experienceId: Long, gameId: Long): HttpStatusCode = client.delete {
     url { server("publish") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(Model.Unpublish(gameId, experienceId))
 }.status
 
 suspend fun getCommunityMetadata(): List<Model.CommunityMetadata> = client.query {
     url { server("communityMetadata") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
 }.body()
 
 suspend fun joinCommunity(id: DurableId): HttpStatusCode = client.post {
     url { server("joinCommunity") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(id.bits)
 }.status
 
 suspend fun createCommunity(): Long = client.post {
     url { server("createCommunity") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
 }.body()
 
 suspend fun updateCommunity(
@@ -123,7 +143,7 @@ suspend fun updateCommunity(
     banner: Banner,
 ): HttpStatusCode = client.patch {
     url { server("updateCommunity") }
-    this.header("userUuid", user.uuid.toHexString())
+    asUser()
     contentType(ContentType.Application.Json)
     setBody(
         Model.CommunityMetadata(

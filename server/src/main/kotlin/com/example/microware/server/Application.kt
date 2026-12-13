@@ -1,6 +1,7 @@
 package com.example.microware.server
 
 import com.example.microware.APP_VERSION
+import com.example.microware.core.Headers
 import com.example.microware.core.Model
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -11,6 +12,7 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.header
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.delete
@@ -43,6 +45,7 @@ private fun prepareDb() {
     transaction {
         SchemaUtils.create(Tables.Sprite)
         SchemaUtils.create(Tables.User)
+        SchemaUtils.create(Tables.Admin)
         SchemaUtils.create(Tables.Community)
         SchemaUtils.create(Tables.CommunityUserJoin)
         SchemaUtils.create(Tables.Experience)
@@ -182,106 +185,118 @@ fun Application.module() {
     install(ContentNegotiation) { json() }
     routing {
         query("/version") {
+            val uuid = call.request.header(Headers.USER)
+            if (uuid != null && transaction { Dao.isAdmin(Uuid.parseHex(uuid)) }) {
+                call.response.header(Headers.ADMIN, "true")
+            }
             call.respond(APP_VERSION)
         }
         post("/publish") {
-            val uuid = withUser()
+            val caller = caller()
             val publish = call.receive<Model.Publish>()
             val gameId = transaction {
-                Dao.publishGame(uuid, publish.experience, publish.game)
+                Dao.publishGame(caller, publish.experience, publish.game)
             }
             call.respond(gameId.value)
         }
         delete("/publish") {
-            val uuid = withUser()
+            val caller = caller()
             val unpublish = call.receive<Model.Unpublish>()
             transaction {
-                Dao.unpublishGame(uuid, unpublish.experience, unpublish.game)
+                Dao.unpublishGame(caller, unpublish.experience, unpublish.game)
             }
         }
         query("/publishedAt") {
-            val uuid = withUser()
+            val caller = caller()
             val gameId = call.receive<Long>()
             val publishedAt = transaction {
-                Dao.publishedAt(uuid, gameId)
+                Dao.publishedAt(caller, gameId)
             }.map { it.value }
             call.respond(publishedAt)
         }
         query("/publishableExperiences") {
-            val uuid = withUser()
+            val caller = caller()
             val publishableExperiences = transaction {
-                Dao.publishableExperiences(uuid)
+                Dao.publishableExperiences(caller)
             }
             call.respond(publishableExperiences)
         }
         query("/experienceMetadatas") {
-            val uuid = withUser()
+            val caller = caller()
             val communityId = call.receive<Long>()
             val experienceMetadatas = transaction {
-                Dao.getExperienceMetadatas(uuid, communityId)
+                Dao.getExperienceMetadatas(caller, communityId)
             }
             call.respond(experienceMetadatas)
         }
         query("/experiences") {
-            val uuid = withUser()
+            val caller = caller()
             val communityId = call.receive<Long>()
             val experiences = transaction {
-                Dao.experiences(uuid, communityId)
+                Dao.experiences(caller, communityId)
             }
             call.respond(experiences)
         }
+        query("/experienceGames") {
+            val caller = caller()
+            val experienceId = call.receive<Long>()
+            val games = transaction {
+                Dao.experienceGames(caller, experienceId)
+            }
+            call.respond(games)
+        }
         post("/experienceMetadata") {
-            val uuid = withUser()
+            val caller = caller()
             val metadata = call.receive<Model.SaveExperienceMetadata>()
             val experienceId = transaction {
-                Dao.saveExperienceMetadata(uuid, metadata)
+                Dao.saveExperienceMetadata(caller, metadata)
             }
             call.respond(experienceId.value)
         }
         query("/banners") {
-            val uuid = withUser()
+            val caller = caller()
             val banners = transaction {
-                Dao.getBanners(uuid)
+                Dao.getBanners(caller)
             }
             call.respond(banners)
         }
         query("/communityMetadata") {
-            val uuid = withUser()
+            val caller = caller()
             val metadata = transaction {
-                Dao.getCommunityMetadata(uuid)
+                Dao.getCommunityMetadata(caller)
             }
             call.respond(metadata)
         }
         post("/createCommunity") {
-            val uuid = withUser()
+            val caller = caller()
             val communityId = transaction {
-                Dao.createCommunity(uuid)
+                Dao.createCommunity(caller)
             }
             call.respond(communityId.value)
         }
         this.patch("/updateCommunity") {
-            val uuid = withUser()
+            val caller = caller()
             val metadata = call.receive<Model.CommunityMetadata>()
             transaction {
-                Dao.updateCommunityAvatar(uuid, metadata.id, metadata.icon)
-                Dao.updateCommunityBanner(uuid, metadata.id, metadata.banner)
-                Dao.updateDurableId(uuid, metadata.id, metadata.code)
+                Dao.updateCommunityAvatar(caller, metadata.id, metadata.icon)
+                Dao.updateCommunityBanner(caller, metadata.id, metadata.banner)
+                Dao.updateDurableId(caller, metadata.id, metadata.code)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
 
         post("/joinCommunity") {
-            val user = withUser()
+            val caller = caller()
             val communityDurableId = call.receive<Long>()
             transaction {
-                Dao.joinCommunity(user, communityDurableId)
+                Dao.joinCommunity(caller, communityDurableId)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
     }
 }
 
-private suspend fun RoutingContext.withUser(): Uuid {
-    val uuid = call.request.header("userUuid") ?: throw Exception("No user provided")
-    return Uuid.parseHex(uuid)
+private fun RoutingContext.caller(): Caller {
+    val uuid = call.request.header(Headers.USER) ?: throw Exception("No user provided")
+    return Caller(Uuid.parseHex(uuid), adminMode = call.request.header(Headers.ADMIN_MODE) == "true")
 }
