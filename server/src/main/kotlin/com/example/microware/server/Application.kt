@@ -285,6 +285,39 @@ fun Application.module() {
             call.respond(HttpStatusCode.OK, Unit)
         }
 
+        query("/communityMembers") {
+            val caller = caller()
+            val communityId = call.receive<Long>()
+            val members = transaction {
+                Dao.communityMembers(caller, communityId)
+            }
+            call.respond(members)
+        }
+        delete("/communityMember") {
+            val caller = caller()
+            val member = call.receive<Model.CommunityMember>()
+            transaction {
+                Dao.removeMember(caller, member.community, Uuid.parseHex(member.uuid))
+            }
+            call.respond(HttpStatusCode.OK, Unit)
+        }
+        query("/memberGames") {
+            val caller = caller()
+            val member = call.receive<Model.CommunityMember>()
+            val games = transaction {
+                Dao.memberGames(caller, member.community, Uuid.parseHex(member.uuid))
+            }
+            call.respond(games)
+        }
+        delete("/communityGame") {
+            val caller = caller()
+            val communityGame = call.receive<Model.CommunityGame>()
+            transaction {
+                Dao.removeCommunityGame(caller, communityGame.community, communityGame.game)
+            }
+            call.respond(HttpStatusCode.OK, Unit)
+        }
+
         post("/joinCommunity") {
             val caller = caller()
             val communityDurableId = call.receive<Long>()

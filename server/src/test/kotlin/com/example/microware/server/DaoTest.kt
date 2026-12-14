@@ -191,6 +191,48 @@ class DaoTest {
     }
 
     @Test
+    fun membersSeeEachOtherAndTheirPublishedGames() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val owner = Caller(Uuid.random())
+            val member = Caller(Uuid.random())
+            val communityId = Dao.createCommunity(owner).value
+            val code = Tables.Community.select(Tables.Community.durableId).first()[Tables.Community.durableId]
+            Dao.joinCommunity(member, code)
+            val playable = Dao.saveExperienceMetadata(owner, SaveExperienceMetadata(null, communityId, banner())).value
+            val hidden = Dao.saveExperienceMetadata(
+                owner,
+                SaveExperienceMetadata(null, communityId, banner(), playable = false),
+            ).value
+            val shown = Dao.publishGame(member, playable, emptyGame()).value
+            val unplayable = Dao.publishGame(member, hidden, emptyGame()).value
+
+            val members = Dao.communityMembers(member, communityId).associate { it.uuid to it.owner }
+            assertEquals(mapOf(owner.uuid.toHexString() to true, member.uuid.toHexString() to false), members)
+            assertEquals(listOf(shown, unplayable), Dao.memberGames(owner, communityId, member.uuid).map { it.id })
+            assertEquals(listOf(shown, unplayable), Dao.memberGames(member, communityId, member.uuid).map { it.id })
+
+            val onlooker = Caller(Uuid.random())
+            Dao.joinCommunity(onlooker, code)
+            assertEquals(listOf(shown), Dao.memberGames(onlooker, communityId, member.uuid).map { it.id })
+            assertFailsWith<IllegalArgumentException> { Dao.removeCommunityGame(onlooker, communityId, shown) }
+
+            Dao.removeCommunityGame(member, communityId, shown)
+            Dao.removeCommunityGame(owner, communityId, unplayable)
+            assertEquals(emptyList(), Dao.memberGames(owner, communityId, member.uuid))
+
+            assertFailsWith<NoSuchElementException> { Dao.removeMember(member, communityId, onlooker.uuid) }
+            assertFailsWith<IllegalArgumentException> { Dao.removeMember(owner, communityId, owner.uuid) }
+            Dao.removeMember(owner, communityId, onlooker.uuid)
+            assertEquals(
+                setOf(owner.uuid.toHexString(), member.uuid.toHexString()),
+                Dao.communityMembers(owner, communityId).map { it.uuid }.toSet(),
+            )
+        }
+    }
+
+    @Test
     fun onlyAdminsMayUseAdminMode() {
         connectToDatabase()
         transaction {

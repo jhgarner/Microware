@@ -1,6 +1,8 @@
 package com.example.microware.editor.logic
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +51,7 @@ import com.example.microware.Palette
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.TagFilter
 import com.example.microware.ui.components.IconButton
+import com.example.microware.ui.icons.drawEyeIcon
 import com.example.microware.ui.icons.drawLogicTag
 import com.example.microware.ui.icons.drawLogicTagAt
 import com.example.microware.ui.icons.drawLogicTags
@@ -103,12 +106,10 @@ fun LogicTagPicker(
     parameters: @Composable () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var unusedExpanded by remember { mutableStateOf(false) }
-    // Toggling a tag can change which tags are in use, so the split is only
-    // recomputed on opening to keep options from jumping between the grids.
-    val (preferredTags, unusedTags) = remember(expanded) {
-        allLogicTags.partition { it in usedTags }
-    }
+    var showInactive by remember { mutableStateOf(true) }
+    // Toggling a tag can change which tags are in use, so they are only
+    // recomputed on opening to keep options from vanishing while picking.
+    val activeTags = remember(expanded) { usedTags }
 
     Box(modifier = modifier) {
         Button(
@@ -136,13 +137,12 @@ fun LogicTagPicker(
         TagPopupMenu(
             expanded = expanded,
             onDismiss = { expanded = false },
-            unusedExpanded = unusedExpanded,
-            toggleUnusedExpanded = { unusedExpanded = !unusedExpanded },
+            showInactive = showInactive,
+            toggleShowInactive = { showInactive = !showInactive },
             onToggleTag = onToggleTag,
             parameters = parameters,
-            preferredTags = preferredTags,
+            activeTags = activeTags,
             selectedTags = selectedTags,
-            unusedTags = unusedTags,
         )
     }
 }
@@ -151,14 +151,20 @@ fun LogicTagPicker(
 private fun TagPopupMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    unusedExpanded: Boolean,
-    toggleUnusedExpanded: () -> Unit,
+    showInactive: Boolean,
+    toggleShowInactive: () -> Unit,
     onToggleTag: (LogicTag) -> Unit,
     parameters: @Composable () -> Unit,
-    preferredTags: List<LogicTag>,
+    activeTags: Set<LogicTag>,
     selectedTags: Set<LogicTag>,
-    unusedTags: List<LogicTag>,
 ) {
+    val canHideInactive = activeTags.isNotEmpty() && activeTags.size < allLogicTags.size
+    val visibleTags = when {
+        showInactive || !canHideInactive -> allLogicTags
+        else -> allLogicTags.filter { it in activeTags }
+    }
+    val gridHeight by animateDpAsState(gridHeight(visibleTags.size), tagRevealSpec())
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -166,48 +172,32 @@ private fun TagPopupMenu(
     ) {
         Column(Modifier.width(280.dp).padding(8.dp)) {
             parameters()
-            if (preferredTags.isNotEmpty()) {
-                LogicTagGrid(
-                    tags = preferredTags,
-                    selectedTags = selectedTags,
-                    modifier = Modifier.fillMaxWidth().height(gridHeight(preferredTags.size)),
-                    onToggleTag = onToggleTag,
-                )
-            }
-            if (unusedTags.isNotEmpty()) {
-                IconButton(
-                    description = if (unusedExpanded) "Hide unused logic tags" else "Show unused logic tags",
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    onClick = toggleUnusedExpanded,
-                    aspectRatio = 1f,
-                ) { _ ->
-                    val y = if (unusedExpanded) size.height * .65f else size.height * .35f
-                    val tipY = if (unusedExpanded) size.height * .25f else size.height * .75f
-                    drawLine(
-                        Color.Black,
-                        Offset(size.width * .2f, y),
-                        Offset(size.width * .5f, tipY),
-                        2.dp.toPx(),
-                    )
-                    drawLine(
-                        Color.Black,
-                        Offset(size.width * .8f, y),
-                        Offset(size.width * .5f, tipY),
-                        2.dp.toPx(),
-                    )
-                }
-                if (unusedExpanded) {
-                    LogicTagGrid(
-                        tags = unusedTags,
-                        selectedTags = selectedTags,
-                        modifier = Modifier.fillMaxWidth().height(gridHeight(unusedTags.size)),
-                        onToggleTag = onToggleTag,
-                    )
-                }
+            LogicTagGrid(
+                tags = visibleTags,
+                activeTags = activeTags,
+                selectedTags = selectedTags,
+                modifier = Modifier.fillMaxWidth().height(gridHeight),
+                onToggleTag = onToggleTag,
+            )
+            if (canHideInactive) {
+                InactiveTagsToggle(showInactive, toggleShowInactive)
             }
         }
     }
 }
+
+@Composable
+private fun InactiveTagsToggle(showInactive: Boolean, onToggle: () -> Unit) {
+    val openness by animateFloatAsState(if (showInactive) 1f else 0f, tagRevealSpec())
+    IconButton(
+        description = if (showInactive) "Hide inactive logic tags" else "Show inactive logic tags",
+        modifier = Modifier.size(48.dp),
+        onClick = onToggle,
+        aspectRatio = 1f,
+    ) { drawEyeIcon(openness) }
+}
+
+private fun <T> tagRevealSpec() = tween<T>(durationMillis = 300)
 
 @Composable
 fun TagFilterPicker(
@@ -273,6 +263,7 @@ private fun positiveModulo(value: Int, modulus: Int): Int = (value % modulus + m
 @Composable
 private fun LogicTagGrid(
     tags: List<LogicTag>,
+    activeTags: Set<LogicTag>,
     selectedTags: Set<LogicTag>,
     modifier: Modifier,
     onToggleTag: (LogicTag) -> Unit,
@@ -288,6 +279,12 @@ private fun LogicTagGrid(
                 description = "Logic tag",
                 selected = tag in selectedTags,
                 onClick = { onToggleTag(tag) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tagRevealSpec(),
+                    placementSpec = tagRevealSpec(),
+                    fadeOutSpec = tagRevealSpec(),
+                ),
+                enabledBorder = tag in activeTags,
             ) { drawLogicTag(tag) }
         }
     }
@@ -300,17 +297,19 @@ internal fun PickerOption(
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     selectedColor: Palette = Palette.Cyan,
+    enabledBorder: Boolean = true,
     icon: DrawScope.() -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(40.dp)
             .background(
                 color = if (selected) selectedColor.color else Palette.OffWhite.color,
                 shape = RectangleShape,
             )
-            .border(1.dp, Color.Black, RectangleShape)
+            .border(1.dp, if (enabledBorder) Color.Black else Palette.LightGray.color, RectangleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -326,13 +325,12 @@ private fun OpenLogicTags() {
         TagPopupMenu(
             expanded = true,
             onDismiss = {},
-            unusedExpanded = true,
-            toggleUnusedExpanded = {},
+            showInactive = true,
+            toggleShowInactive = {},
             onToggleTag = {},
             parameters = {},
-            preferredTags = listOf(LogicTag(1)),
-            selectedTags = setOf(),
-            unusedTags = listOf(LogicTag(2)),
+            activeTags = setOf(LogicTag(1), LogicTag(7)),
+            selectedTags = setOf(LogicTag(1)),
         )
     }
 }

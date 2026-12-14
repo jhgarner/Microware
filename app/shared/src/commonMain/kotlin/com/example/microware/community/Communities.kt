@@ -43,6 +43,7 @@ private sealed interface CommunityPanel {
     data object Join : CommunityPanel
     data class Edit(val draft: CommunityDraft, val tab: CommunityTab = CommunityTab.Share) : CommunityPanel
     data class Experience(val draft: ExperienceDraft, val owned: Boolean) : CommunityPanel
+    data class Profile(val communityId: Long, val member: Member, val owned: Boolean) : CommunityPanel
 }
 
 @Composable
@@ -145,8 +146,11 @@ fun Communities() {
                     onOpenExperience = {
                         panel += listOf(CommunityPanel.Experience(it, currentPanel.draft.owned))
                     },
+                    onOpenMember = { communityId, member ->
+                        panel += listOf(CommunityPanel.Profile(communityId, member, currentPanel.draft.owned))
+                    },
                 )
-                if (currentPanel.tab != CommunityTab.Experiences) ButtonHandle(HandleType.Edit)
+                if (currentPanel.tab !in tabsWithFloatingHandles) ButtonHandle(HandleType.Edit)
             }
 
             is CommunityPanel.Experience -> {
@@ -158,6 +162,13 @@ fun Communities() {
                 )
                 ButtonHandle(HandleType.Edit)
             }
+
+            is CommunityPanel.Profile -> {
+                MemberPage(currentPanel.communityId, currentPanel.member, currentPanel.owned)
+                ButtonHandle(HandleType.Edit)
+            }
         }
     }
 }
+
+private val tabsWithFloatingHandles = setOf(CommunityTab.Experiences, CommunityTab.Members)

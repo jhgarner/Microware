@@ -101,6 +101,16 @@ object Model {
         val experience: Long,
     )
 
+    /** Someone who has joined a community, identified by the hex string of their uuid. */
+    @Serializable
+    class Member(val uuid: String, val owner: Boolean)
+
+    @Serializable
+    class CommunityMember(val community: Long, val uuid: String)
+
+    @Serializable
+    class CommunityGame(val community: Long, val game: Long)
+
     @Serializable
     class CommunityMetadata(
         val id: Long,

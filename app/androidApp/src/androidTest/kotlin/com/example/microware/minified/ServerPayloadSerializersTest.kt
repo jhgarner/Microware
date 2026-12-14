@@ -26,8 +26,12 @@ private val serverPayloadTypes = listOf(
     typeOf<List<Model.Experience>>(),
     typeOf<List<Model.PublishableExperience>>(),
     typeOf<List<Model.CommunityMetadata>>(),
+    typeOf<List<Model.Member>>(),
+    typeOf<List<Model.Game>>(),
     typeOf<Model.SaveExperienceMetadata>(),
     typeOf<Model.Publish>(),
     typeOf<Model.Unpublish>(),
     typeOf<Model.CommunityMetadata>(),
+    typeOf<Model.CommunityMember>(),
+    typeOf<Model.CommunityGame>(),
 )

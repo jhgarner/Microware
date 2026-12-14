@@ -13,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.example.microware.LocalUser
 import com.example.microware.Palette
+import com.example.microware.User
 import com.example.microware.community.Communities
 import com.example.microware.editor.GameEditor
 import com.example.microware.game.events.GamesEvent.Companion.forGame
@@ -45,7 +47,10 @@ fun App() {
             val gameState by gameStore.state.collectAsState()
             var selectedGameId by remember { mutableStateOf<Id?>(null) }
 
-            CompositionLocalProvider(LocalInsets provides Insets.new()) {
+            CompositionLocalProvider(
+                LocalInsets provides Insets.new(),
+                LocalUser provides remember { User.loadOrCreate() },
+            ) {
                 var navigation by remember { mutableStateOf<HomeNavigation?>(null) }
                 when (navigation) {
                     null -> Home { navigation = it }

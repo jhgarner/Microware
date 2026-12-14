@@ -154,3 +154,31 @@ suspend fun updateCommunity(
         ),
     )
 }.status
+
+suspend fun getCommunityMembers(communityId: Long): List<Model.Member> = client.query {
+    url { server("communityMembers") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(communityId)
+}.body()
+
+suspend fun removeMember(communityId: Long, member: User): HttpStatusCode = client.delete {
+    url { server("communityMember") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
+}.status
+
+suspend fun getMemberGames(communityId: Long, member: User): List<Model.Game> = client.query {
+    url { server("memberGames") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
+}.body()
+
+suspend fun removeCommunityGame(communityId: Long, gameId: Long): HttpStatusCode = client.delete {
+    url { server("communityGame") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(Model.CommunityGame(communityId, gameId))
+}.status

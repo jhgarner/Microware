@@ -7,6 +7,7 @@ import com.example.microware.core.Model.ExperienceMetadata
 import com.example.microware.core.Model.Game
 import com.example.microware.core.Model.Library
 import com.example.microware.core.Model.Logic
+import com.example.microware.core.Model.Member
 import com.example.microware.core.Model.Obj
 import com.example.microware.core.Model.Offset
 import com.example.microware.core.Model.PublishableExperience
@@ -31,6 +32,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -607,6 +609,72 @@ object Dao {
         }
     }
 
+    fun communityMembers(caller: Caller, communityId: Long): List<Member> {
+        val requester = requester(caller)
+        val owner = communityOwner(requester, communityId)
+        return (Tables.CommunityUserJoin innerJoin Tables.User)
+            .select(Tables.User.id, Tables.User.upper, Tables.User.lower)
+            .where { Tables.CommunityUserJoin.community eq communityId }
+            .orderBy(Tables.User.id to SortOrder.ASC)
+            .map { Member(it.toUuid().toHexString(), owner = it[Tables.User.id] == owner) }
+    }
+
+    /**
+     * The games a member published to any experience of a community. Experiences that can't be
+     * played only show their games to the community's owner and to the member who made them.
+     */
+    fun memberGames(caller: Caller, communityId: Long, memberUuid: Uuid): List<Game> {
+        val requester = requester(caller)
+        val owner = communityOwner(requester, communityId)
+        val member = userId(memberUuid)
+        val seesEverything = requester.owns(owner) || requester.owns(member)
+        val gameIds = (Tables.ExperienceGameJoin innerJoin Tables.Experience innerJoin Tables.Game)
+            .select(Tables.Game.id)
+            .withDistinct()
+            .where { (Tables.Experience.community eq communityId) and (Tables.Game.owner eq member) }
+            .apply { if (!seesEverything) andWhere { Tables.Experience.playable eq true } }
+            .orderBy(Tables.Game.id to SortOrder.ASC)
+            .map { it[Tables.Game.id] }
+        val gamesById = loadGames(gameIds)
+        return gameIds.mapNotNull { gamesById[it.value] }
+    }
+
+    /** Takes a game out of every experience of a community. */
+    fun removeCommunityGame(caller: Caller, communityId: Long, gameId: Long) {
+        val requester = requester(caller)
+        val gameOwner = Tables.Game
+            .select(Tables.Game.owner)
+            .where(Tables.Game.id eq gameId)
+            .first()[Tables.Game.owner]
+        require(requester.owns(gameOwner) || isCommunityOwner(requester, EntityID(communityId, Tables.Community)))
+        val experiences = Tables.Experience
+            .select(Tables.Experience.id)
+            .where { Tables.Experience.community eq communityId }
+        Tables.ExperienceGameJoin.deleteWhere { (game eq gameId) and (experience inSubQuery experiences) }
+    }
+
+    /** Only the owner may remove members, and never themself. */
+    fun removeMember(caller: Caller, communityId: Long, memberUuid: Uuid) {
+        val requester = requester(caller)
+        val owner = Tables.Community
+            .select(Tables.Community.owner)
+            .where { (Tables.Community.id eq communityId) and requester.owns(Tables.Community.owner) }
+            .first()[Tables.Community.owner]
+        val member = userId(memberUuid)
+        require(member != owner)
+        Tables.CommunityUserJoin.deleteWhere { (community eq communityId) and (user eq member) }
+    }
+
+    private fun communityOwner(requester: Requester, communityId: Long): EntityID<Long> = Tables.Community
+        .select(Tables.Community.owner)
+        .where { (Tables.Community.id eq communityId) and requester.isMemberOf(Tables.Community.id) }
+        .first()[Tables.Community.owner]
+
+    private fun userId(uuid: Uuid): EntityID<Long> = Tables.User
+        .select(Tables.User.id)
+        .where { isUser(uuid) }
+        .first()[Tables.User.id]
+
     private fun isCommunityOwner(user: Requester, communityId: EntityID<Long>): Boolean =
         !Tables.Community
             .select(Tables.Community.id)
@@ -632,6 +700,8 @@ private fun ResultRow.toSprite(table: Alias<Tables.Sprite>) = Sprite(
     height = this[table[Tables.Sprite.height]],
     pixels = this[table[Tables.Sprite.pixels]],
 )
+
+private fun ResultRow.toUuid() = Uuid.fromLongs(this[Tables.User.upper], this[Tables.User.lower])
 
 private fun ResultRow.toSprite() = Sprite(
     width = this[Tables.Sprite.width],

@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.microware.LocalUser
 import com.example.microware.core.AvatarHeight
 import com.example.microware.core.AvatarWidth
 import com.example.microware.core.BannerHeight
@@ -28,6 +29,7 @@ import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawQrCode
 import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawSaveIcon
+import com.example.microware.ui.icons.drawUserIcon
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.insetPadding
@@ -67,6 +69,7 @@ internal fun newCommunityDraft() = CommunityDraft(
 internal sealed interface CommunityTab {
     data object Share : CommunityTab
     data object Experiences : CommunityTab
+    data object Members : CommunityTab
     data class Artwork(val style: CommunityArtwork) : CommunityTab
 }
 
@@ -80,6 +83,7 @@ internal fun CommunityEditor(
     onChange: (CommunityDraft) -> Unit,
     onSave: suspend (CommunityDraft) -> Unit,
     onOpenExperience: (ExperienceDraft) -> Unit,
+    onOpenMember: (communityId: Long, Member) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -98,6 +102,15 @@ internal fun CommunityEditor(
                 selected = tab == CommunityTab.Experiences,
                 onClick = { onTabChange(CommunityTab.Experiences) },
             ) { drawPlayIcon() }
+            if (draft.serverId != null) {
+                val currentUser = LocalUser.current
+                IconButton(
+                    description = "Community members",
+                    modifier = Modifier.size(64.dp),
+                    selected = tab == CommunityTab.Members,
+                    onClick = { onTabChange(CommunityTab.Members) },
+                ) { drawUserIcon(currentUser) }
+            }
             for (artwork in CommunityArtwork.entries) {
                 ArtworkButton(
                     description = "Community ${artwork.name.lowercase()}",
@@ -150,6 +163,10 @@ internal fun CommunityEditor(
 
             CommunityTab.Experiences -> draft.serverId?.let { communityId ->
                 CommunityExperiences(communityId, draft.owned, onOpenExperience)
+            }
+
+            CommunityTab.Members -> draft.serverId?.let { communityId ->
+                CommunityMembers(communityId, draft.owned) { onOpenMember(communityId, it) }
             }
         }
     }

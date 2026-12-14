@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.sprite.Sprite
+import com.example.microware.getExperienceGames
 import com.example.microware.saveExperienceMetadata
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.components.IconCheckbox
@@ -23,6 +24,7 @@ import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawPublishIcon
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawWorldIcon
+import com.example.microware.unpublishGame
 import com.example.microware.util.insetPadding
 import kotlinx.coroutines.launch
 
@@ -82,7 +84,11 @@ internal fun ExperiencePage(
 
         when (val tab = tab) {
             ExperienceTab.Settings -> ExperienceSettings(draft, editable = owned, onChange)
-            is ExperienceTab.Games -> ExperienceGames(tab.experienceId, owned)
+            is ExperienceTab.Games -> PublishedGames(
+                key = tab.experienceId,
+                load = { getExperienceGames(tab.experienceId) },
+                remove = if (owned) { gameId -> unpublishGame(tab.experienceId, gameId) } else null,
+            )
         }
     }
 }

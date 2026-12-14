@@ -3,7 +3,6 @@ package com.example.microware.community
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,29 +16,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.example.microware.core.Model
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.fromModel
 import com.example.microware.games.GamePreview
 import com.example.microware.games.GamesLibrary
 import com.example.microware.games.keepingInGamesLibrary
 import com.example.microware.library.LibraryDrawer
-import com.example.microware.getExperienceGames
-import com.example.microware.ui.components.ButtonHandle
-import com.example.microware.ui.components.DrawerButtonState
 import com.example.microware.ui.components.Grid
 import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.HandleType
 import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
-import com.example.microware.ui.gestures.dropTarget
-import com.example.microware.unpublishGame
 import com.example.microware.util.Id
 import com.example.microware.util.produceLoadable
 import kotlinx.coroutines.launch
 
+/**
+ * Games published to a community, which anyone can drag into their library. When [remove] is
+ * given, they can also be dragged to the trash to take them out of the community.
+ */
 @Composable
-internal fun ExperienceGames(experienceId: Long, owned: Boolean) {
+internal fun PublishedGames(
+    key: Any,
+    load: suspend () -> List<Model.Game>,
+    remove: (suspend (gameId: Long) -> Unit)?,
+) {
     val scope = rememberCoroutineScope()
     val dragController = remember { DragController<Game>() }
     var removed by remember { mutableStateOf(setOf<Id>()) }
@@ -48,8 +50,8 @@ internal fun ExperienceGames(experienceId: Long, owned: Boolean) {
         if (wouldRemove) .5f else 1f,
         tween(durationMillis = 180),
     )
-    val games = produceLoadable(experienceId) {
-        runCatching { getExperienceGames(experienceId).map { it.fromModel() } }.getOrElse { listOf() }
+    val games = produceLoadable(key) {
+        runCatching { load().map { it.fromModel() } }.getOrElse { listOf() }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
@@ -66,7 +68,7 @@ internal fun ExperienceGames(experienceId: Long, owned: Boolean) {
                     preview = { GamePreview(it) },
                 )
             }
-            if (owned) Spacer(Modifier.height(HandleSize))
+            if (remove != null) Spacer(Modifier.height(HandleSize))
         }
 
         LibraryDrawer(
@@ -75,41 +77,15 @@ internal fun ExperienceGames(experienceId: Long, owned: Boolean) {
             setExpanded = {},
             library = GamesLibrary,
         )
-        if (owned) {
-            RemoveGameHandle(
+        if (remove != null) {
+            RemoveHandle(
                 dragController = dragController,
                 wouldRemove = { wouldRemove = it },
                 onRemove = { game ->
                     removed += game.id
-                    scope.launch { game.dbId?.let { unpublishGame(experienceId, it) } }
+                    scope.launch { game.dbId?.let { remove(it) } }
                 },
             )
         }
     }
-}
-
-@Composable
-private fun BoxWithConstraintsScope.RemoveGameHandle(
-    dragController: DragController<Game>,
-    wouldRemove: (Boolean) -> Unit,
-    onRemove: (Game) -> Unit,
-) {
-    var isHovered by remember { mutableStateOf(false) }
-    fun hover(hovered: Boolean) {
-        isHovered = hovered
-        wouldRemove(hovered)
-    }
-
-    ButtonHandle(
-        type = HandleType.Trash,
-        highlight = isHovered,
-        state = DrawerButtonState.Dragging.takeIf { dragController.offer != null },
-        modifier = Modifier.dropTarget(
-            dragController = dragController,
-            onGiven = { onRemove(it.item) },
-            onEnter = { hover(true) },
-            onExit = { hover(false) },
-            onEnd = { hover(false) },
-        ),
-    )
 }
