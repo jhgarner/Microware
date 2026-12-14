@@ -59,6 +59,7 @@ private fun prepareDb() {
     migrateTagSets()
     migrateAddedColumns()
     migrateSharedSprites()
+    migrateCommunityOwners()
 }
 
 internal fun migrateExperienceFlags() {
@@ -166,6 +167,35 @@ internal fun migrateSharedSprites() {
         uniqueHash.createStatement().forEach { exec(it) }
     }
 }
+
+/**
+ * Communities used to have a single owner, kept on the community itself. Ownership now belongs to
+ * memberships, so each former owner's membership is marked as owning and the old column is dropped.
+ * H2 commits after each schema change, so the steps repeat until the old column is gone.
+ */
+internal fun migrateCommunityOwners() {
+    transaction {
+        val join = Tables.CommunityUserJoin
+        if (!hasColumn(Tables.Community, LEGACY_OWNER)) return@transaction
+        if (!hasColumn(join, join.owner.name)) join.owner.createStatement().forEach { exec(it) }
+
+        val legacyOwner = db.identifierManager.quoteIdentifierWhenWrongCaseOrNecessary(LEGACY_OWNER)
+        val community = identity(Tables.Community)
+        exec(
+            """
+            UPDATE ${identity(join)} SET ${identity(join.owner)} = TRUE
+            WHERE EXISTS (
+                SELECT 1 FROM $community
+                WHERE $community.${identity(Tables.Community.id)} = ${identity(join)}.${identity(join.community)}
+                AND $community.$legacyOwner = ${identity(join)}.${identity(join.user)}
+            )
+            """.trimIndent(),
+        )
+        exec("ALTER TABLE $community DROP COLUMN $legacyOwner")
+    }
+}
+
+private const val LEGACY_OWNER = "owner"
 
 private fun JdbcTransaction.hasColumn(table: Table, name: String): Boolean = exec(
     """
@@ -293,6 +323,12 @@ fun Application.module() {
             }
             call.respond(members)
         }
+        post("/communityOwner") {
+            setOwner(owner = true)
+        }
+        delete("/communityOwner") {
+            setOwner(owner = false)
+        }
         delete("/communityMember") {
             val caller = caller()
             val member = call.receive<Model.CommunityMember>()
@@ -327,6 +363,15 @@ fun Application.module() {
             call.respond(HttpStatusCode.OK, Unit)
         }
     }
+}
+
+private suspend fun RoutingContext.setOwner(owner: Boolean) {
+    val caller = caller()
+    val member = call.receive<Model.CommunityMember>()
+    transaction {
+        Dao.setOwner(caller, member.community, Uuid.parseHex(member.uuid), owner)
+    }
+    call.respond(HttpStatusCode.OK, Unit)
 }
 
 private fun RoutingContext.caller(): Caller {

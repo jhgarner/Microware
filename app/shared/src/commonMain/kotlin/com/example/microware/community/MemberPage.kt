@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -31,15 +34,17 @@ import com.example.microware.User
 import com.example.microware.getMemberGames
 import com.example.microware.platform.plainTextClipEntry
 import com.example.microware.removeCommunityGame
+import com.example.microware.setCommunityOwner
 import com.example.microware.ui.components.IconCheckbox
 import com.example.microware.ui.icons.drawCrownIcon
 import com.example.microware.ui.icons.drawUserIcon
 import com.example.microware.util.insetPadding
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 
 /**
  * A member's icon, whether they own the community, and the games they published to it. The
- * community's owner and the member themself can take those games out of the community.
+ * community's owners and the member themself can take those games out of the community.
  */
 @Composable
 internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boolean) {
@@ -48,12 +53,7 @@ internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boole
     Column(Modifier.fillMaxSize().insetPadding()) {
         Row(Modifier.fillMaxWidth().height(72.dp)) {
             CopyableUserIcon(member.user, Modifier.size(64.dp))
-            IconCheckbox(
-                description = "Community owner",
-                checked = member.owner,
-                onCheckedChange = null,
-                modifier = Modifier.size(width = 104.dp, height = 64.dp),
-            ) { drawCrownIcon() }
+            OwnerCheckbox(communityId, member, editable = ownedCommunity)
         }
         PublishedGames(
             key = member.user,
@@ -61,6 +61,31 @@ internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boole
             remove = if (canRemoveGames) { gameId -> removeCommunityGame(communityId, gameId) } else null,
         )
     }
+}
+
+/**
+ * Owners can make any member an owner, and stop any other member from being one. Nobody can stop
+ * owning a community themself, so the box locks once the current user is ticked.
+ */
+@Composable
+private fun OwnerCheckbox(communityId: Long, member: Member, editable: Boolean) {
+    val scope = rememberCoroutineScope()
+    var owner by remember(member) { mutableStateOf(member.owner) }
+    val locked = owner && member.user == LocalUser.current
+
+    fun changeOwner(checked: Boolean) {
+        owner = checked
+        scope.launch {
+            if (setCommunityOwner(communityId, member.user, checked) != HttpStatusCode.OK) owner = !checked
+        }
+    }
+
+    IconCheckbox(
+        description = "Community owner",
+        checked = owner,
+        onCheckedChange = if (editable && !locked) ::changeOwner else null,
+        modifier = Modifier.size(width = 104.dp, height = 64.dp),
+    ) { drawCrownIcon() }
 }
 
 /** Long pressing copies the user's uuid, and the icon hops to show it was copied. */

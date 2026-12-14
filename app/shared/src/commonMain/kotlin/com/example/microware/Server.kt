@@ -15,8 +15,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.query
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
@@ -164,6 +166,14 @@ suspend fun getCommunityMembers(communityId: Long): List<Model.Member> = client.
 
 suspend fun removeMember(communityId: Long, member: User): HttpStatusCode = client.delete {
     url { server("communityMember") }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
+}.status
+
+suspend fun setCommunityOwner(communityId: Long, member: User, owner: Boolean): HttpStatusCode = client.request {
+    method = if (owner) HttpMethod.Post else HttpMethod.Delete
+    url { server("communityOwner") }
     asUser()
     contentType(ContentType.Application.Json)
     setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))

@@ -38,12 +38,12 @@ object Tables {
         val banner = spriteReference("banner")
         val avatar = spriteReference("avatar")
         val durableId = long("durableId").uniqueIndex()
-        val owner = cascadeReference("owner", User).index()
     }
 
     object CommunityUserJoin : Table() {
         val community = cascadeReference("community", Community)
         val user = cascadeReference("user", User)
+        val owner = bool("owner").default(false)
 
         init {
             index("CUjoined", isUnique = true, community, user)

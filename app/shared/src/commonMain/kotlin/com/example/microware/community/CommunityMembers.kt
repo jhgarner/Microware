@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Everyone in a community, starting with the current user. Anyone can open a member's page, and
- * the owner can remove anyone but themself.
+ * owners can remove anyone who is not an owner.
  */
 @Composable
 internal fun CommunityMembers(

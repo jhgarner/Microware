@@ -73,7 +73,6 @@ object Dao {
         val avatarSprite = Sprite(32, 32, ByteArray(640))
         val bannerSprite = Sprite(128, 32, ByteArray(2560))
         val communityId = Tables.Community.insertAndGetId {
-            it[owner] = userId
             it[durableId] = DurableId().bits
             it[avatar] = Sprites.intern(avatarSprite)
             it[banner] = Sprites.intern(bannerSprite)
@@ -81,6 +80,7 @@ object Dao {
         Tables.CommunityUserJoin.insert {
             it[user] = userId
             it[community] = communityId
+            it[owner] = true
         }
         return communityId
     }
@@ -88,7 +88,7 @@ object Dao {
     fun updateCommunityAvatar(caller: Caller, communityId: Long, newAvatar: Sprite) {
         val user = requester(caller)
         val oldAvatar = Tables.Community.select(Tables.Community.avatar)
-            .where((Tables.Community.id eq communityId) and user.owns(Tables.Community.owner))
+            .where((Tables.Community.id eq communityId) and user.ownsCommunity(Tables.Community.id))
             .first()[Tables.Community.avatar]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
             it[avatar] = Sprites.intern(newAvatar)
@@ -99,7 +99,7 @@ object Dao {
     fun updateCommunityBanner(caller: Caller, communityId: Long, newBanner: Sprite) {
         val user = requester(caller)
         val oldBanner = Tables.Community.select(Tables.Community.banner)
-            .where((Tables.Community.id eq communityId) and user.owns(Tables.Community.owner))
+            .where((Tables.Community.id eq communityId) and user.ownsCommunity(Tables.Community.id))
             .first()[Tables.Community.banner]
         Tables.Community.update(where = { (Tables.Community.id eq communityId) }) {
             it[banner] = Sprites.intern(newBanner)
@@ -109,7 +109,7 @@ object Dao {
 
     fun updateDurableId(caller: Caller, communityId: Long, newDurableId: Long) {
         val user = requester(caller)
-        Tables.Community.update(where = { (Tables.Community.id eq communityId) and user.owns(Tables.Community.owner) }) {
+        Tables.Community.update(where = { (Tables.Community.id eq communityId) and user.ownsCommunity(Tables.Community.id) }) {
             it[durableId] = newDurableId
         }
     }
@@ -138,6 +138,7 @@ object Dao {
         val user = requester(caller)
         val bannerTable = Tables.Sprite.alias("banners")
         val avatarTable = Tables.Sprite.alias("avatars")
+        val owned = user.ownsCommunity(Tables.Community.id)
         return Tables.Community
             .join(
                 otherTable = bannerTable,
@@ -154,7 +155,7 @@ object Dao {
             .select(
                 Tables.Community.id,
                 Tables.Community.durableId,
-                Tables.Community.owner,
+                owned,
                 avatarTable[Tables.Sprite.width],
                 avatarTable[Tables.Sprite.height],
                 avatarTable[Tables.Sprite.pixels],
@@ -169,7 +170,7 @@ object Dao {
                     code = it[Tables.Community.durableId],
                     icon = it.toSprite(avatarTable),
                     banner = it.toSprite(bannerTable),
-                    owned = user.owns(it[Tables.Community.owner]),
+                    owned = it[owned],
                 )
             }
     }
@@ -239,11 +240,12 @@ object Dao {
 
     fun experienceGames(caller: Caller, experienceId: Long): List<Game> {
         val user = requester(caller)
-        val experience = (Tables.Experience innerJoin Tables.Community)
-            .select(Tables.Experience.playable, Tables.Community.owner)
-            .where { (Tables.Experience.id eq experienceId) and user.isMemberOf(Tables.Community.id) }
+        val owned = user.ownsCommunity(Tables.Experience.community)
+        val experience = Tables.Experience
+            .select(Tables.Experience.playable, owned)
+            .where { (Tables.Experience.id eq experienceId) and user.isMemberOf(Tables.Experience.community) }
             .first()
-        require(experience[Tables.Experience.playable] || user.owns(experience[Tables.Community.owner]))
+        require(experience[Tables.Experience.playable] || experience[owned])
         val gameIds = Tables.ExperienceGameJoin
             .select(Tables.ExperienceGameJoin.game)
             .where { Tables.ExperienceGameJoin.experience eq experienceId }
@@ -405,7 +407,7 @@ object Dao {
     ): EntityID<Long> {
         val user = requester(caller)
         val communityId = EntityID(metadata.communityId, Tables.Community)
-        require(isCommunityOwner(user, communityId))
+        require(isCommunityOwner(user, metadata.communityId))
 
         val newBanner = Sprites.intern(metadata.banner)
         val experienceId = metadata.id?.let { id ->
@@ -493,7 +495,7 @@ object Dao {
             .select(Tables.Experience.community)
             .where(Tables.Experience.id eq experienceId)
             .first()[Tables.Experience.community]
-        require(user.owns(gameOwner) || isCommunityOwner(user, communityId))
+        require(user.owns(gameOwner) || isCommunityOwner(user, communityId.value))
         Tables.ExperienceGameJoin.deleteWhere { (game eq gameId) and (experience eq experienceId) }
     }
 
@@ -611,12 +613,26 @@ object Dao {
 
     fun communityMembers(caller: Caller, communityId: Long): List<Member> {
         val requester = requester(caller)
-        val owner = communityOwner(requester, communityId)
+        require(isCommunityMember(requester, communityId))
         return (Tables.CommunityUserJoin innerJoin Tables.User)
-            .select(Tables.User.id, Tables.User.upper, Tables.User.lower)
+            .select(Tables.User.upper, Tables.User.lower, Tables.CommunityUserJoin.owner)
             .where { Tables.CommunityUserJoin.community eq communityId }
             .orderBy(Tables.User.id to SortOrder.ASC)
-            .map { Member(it.toUuid().toHexString(), owner = it[Tables.User.id] == owner) }
+            .map { Member(it.toUuid().toHexString(), owner = it[Tables.CommunityUserJoin.owner]) }
+    }
+
+    /** Owners may make any member an owner, but may only stop others from being one. */
+    fun setOwner(caller: Caller, communityId: Long, memberUuid: Uuid, owner: Boolean) {
+        val requester = requester(caller)
+        require(isCommunityOwner(requester, communityId))
+        val member = userId(memberUuid)
+        require(owner || member != requester.id) { "Owners can't stop owning a community themselves" }
+        val updated = Tables.CommunityUserJoin.update(
+            where = { (Tables.CommunityUserJoin.community eq communityId) and (Tables.CommunityUserJoin.user eq member) },
+        ) {
+            it[this.owner] = owner
+        }
+        require(updated == 1) { "Only members can own a community" }
     }
 
     /**
@@ -625,9 +641,9 @@ object Dao {
      */
     fun memberGames(caller: Caller, communityId: Long, memberUuid: Uuid): List<Game> {
         val requester = requester(caller)
-        val owner = communityOwner(requester, communityId)
+        require(isCommunityMember(requester, communityId))
         val member = userId(memberUuid)
-        val seesEverything = requester.owns(owner) || requester.owns(member)
+        val seesEverything = isCommunityOwner(requester, communityId) || requester.owns(member)
         val gameIds = (Tables.ExperienceGameJoin innerJoin Tables.Experience innerJoin Tables.Game)
             .select(Tables.Game.id)
             .withDistinct()
@@ -646,40 +662,39 @@ object Dao {
             .select(Tables.Game.owner)
             .where(Tables.Game.id eq gameId)
             .first()[Tables.Game.owner]
-        require(requester.owns(gameOwner) || isCommunityOwner(requester, EntityID(communityId, Tables.Community)))
+        require(requester.owns(gameOwner) || isCommunityOwner(requester, communityId))
         val experiences = Tables.Experience
             .select(Tables.Experience.id)
             .where { Tables.Experience.community eq communityId }
         Tables.ExperienceGameJoin.deleteWhere { (game eq gameId) and (experience inSubQuery experiences) }
     }
 
-    /** Only the owner may remove members, and never themself. */
+    /** Only owners may remove members, and never another owner. */
     fun removeMember(caller: Caller, communityId: Long, memberUuid: Uuid) {
         val requester = requester(caller)
-        val owner = Tables.Community
-            .select(Tables.Community.owner)
-            .where { (Tables.Community.id eq communityId) and requester.owns(Tables.Community.owner) }
-            .first()[Tables.Community.owner]
+        require(isCommunityOwner(requester, communityId))
         val member = userId(memberUuid)
-        require(member != owner)
-        Tables.CommunityUserJoin.deleteWhere { (community eq communityId) and (user eq member) }
+        val removed = Tables.CommunityUserJoin.deleteWhere {
+            (community eq communityId) and (user eq member) and (owner eq false)
+        }
+        require(removed == 1) { "Owners can't be removed" }
     }
-
-    private fun communityOwner(requester: Requester, communityId: Long): EntityID<Long> = Tables.Community
-        .select(Tables.Community.owner)
-        .where { (Tables.Community.id eq communityId) and requester.isMemberOf(Tables.Community.id) }
-        .first()[Tables.Community.owner]
 
     private fun userId(uuid: Uuid): EntityID<Long> = Tables.User
         .select(Tables.User.id)
         .where { isUser(uuid) }
         .first()[Tables.User.id]
 
-    private fun isCommunityOwner(user: Requester, communityId: EntityID<Long>): Boolean =
-        !Tables.Community
-            .select(Tables.Community.id)
-            .where { (Tables.Community.id eq communityId) and user.owns(Tables.Community.owner) }
-            .empty()
+    private fun isCommunityMember(user: Requester, communityId: Long): Boolean =
+        communityWhere(communityId, user.isMemberOf(Tables.Community.id))
+
+    private fun isCommunityOwner(user: Requester, communityId: Long): Boolean =
+        communityWhere(communityId, user.ownsCommunity(Tables.Community.id))
+
+    private fun communityWhere(communityId: Long, condition: Op<Boolean>): Boolean = !Tables.Community
+        .select(Tables.Community.id)
+        .where { (Tables.Community.id eq communityId) and condition }
+        .empty()
 
     private fun isUser(uuid: Uuid): Op<Boolean> = uuid.toLongs { upper, lower ->
         (Tables.User.upper eq upper) and (Tables.User.lower eq lower)

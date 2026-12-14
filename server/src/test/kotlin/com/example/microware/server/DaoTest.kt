@@ -15,6 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.eq
@@ -222,13 +223,75 @@ class DaoTest {
             Dao.removeCommunityGame(owner, communityId, unplayable)
             assertEquals(emptyList(), Dao.memberGames(owner, communityId, member.uuid))
 
-            assertFailsWith<NoSuchElementException> { Dao.removeMember(member, communityId, onlooker.uuid) }
+            assertFailsWith<IllegalArgumentException> { Dao.removeMember(member, communityId, onlooker.uuid) }
             assertFailsWith<IllegalArgumentException> { Dao.removeMember(owner, communityId, owner.uuid) }
             Dao.removeMember(owner, communityId, onlooker.uuid)
             assertEquals(
                 setOf(owner.uuid.toHexString(), member.uuid.toHexString()),
                 Dao.communityMembers(owner, communityId).map { it.uuid }.toSet(),
             )
+        }
+    }
+
+    @Test
+    fun ownersShareOwnershipButNeverGiveUpTheirOwn() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(Tables.Admin, *gameTables)
+            val founder = Caller(Uuid.random())
+            val member = Caller(Uuid.random())
+            val admin = Caller(Uuid.random(), adminMode = true)
+            Tables.Admin.insert { it[user] = Dao.createUser(admin.uuid) }
+            val communityId = Dao.createCommunity(founder).value
+            val code = Dao.getCommunityMetadata(founder).single().code
+            Dao.joinCommunity(member, code)
+            Dao.joinCommunity(admin, code)
+            fun owners() = Dao.communityMembers(founder, communityId).filter { it.owner }.map { it.uuid }.toSet()
+
+            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, member.uuid, owner = true) }
+            Dao.setOwner(founder, communityId, member.uuid, owner = true)
+            assertTrue(Dao.getCommunityMetadata(member).single().owned)
+            assertFailsWith<IllegalArgumentException> { Dao.removeMember(member, communityId, founder.uuid) }
+
+            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, member.uuid, owner = false) }
+            Dao.setOwner(member, communityId, founder.uuid, owner = false)
+            assertEquals(setOf(member.uuid.toHexString()), owners())
+
+            Dao.setOwner(admin, communityId, admin.uuid, owner = true)
+            assertFailsWith<IllegalArgumentException> { Dao.setOwner(admin, communityId, admin.uuid, owner = false) }
+            assertEquals(setOf(member.uuid.toHexString(), admin.uuid.toHexString()), owners())
+
+            Dao.removeMember(member, communityId, founder.uuid)
+            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, founder.uuid, owner = true) }
+        }
+    }
+
+    @Test
+    fun communityOwnersBecomeOwningMembersDuringMigration() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(Tables.Sprite, Tables.User, LegacyCommunity, LegacyCommunityUserJoin)
+            val (owner, member) = List(2) { Uuid.random() }
+            val ownerId = Dao.createUser(owner)
+            val communityId = LegacyCommunity.insertAndGetId {
+                it[avatar] = Sprites.intern(avatar()).value
+                it[banner] = Sprites.intern(banner()).value
+                it[durableId] = 1
+                it[this.owner] = ownerId
+            }
+            for (userId in listOf(ownerId, Dao.createUser(member))) {
+                LegacyCommunityUserJoin.insert {
+                    it[community] = communityId.value
+                    it[user] = userId.value
+                }
+            }
+
+            migrateCommunityOwners()
+            migrateCommunityOwners()
+
+            val members = Dao.communityMembers(Caller(member), communityId.value).associate { it.uuid to it.owner }
+            assertEquals(mapOf(owner.toHexString() to true, member.toHexString() to false), members)
+            Dao.createCommunity(Caller(member))
         }
     }
 
@@ -584,7 +647,6 @@ class DaoTest {
                 it[this.avatar] = avatar.value
                 it[this.banner] = banner.value
                 it[durableId] = 1
-                it[owner] = userId
             }
             Tables.CommunityUserJoin.insert {
                 it[this.user] = userId
@@ -630,7 +692,6 @@ class DaoTest {
                 it[avatar] = legacySprite(avatar()).value
                 it[banner] = original.value
                 it[durableId] = 1
-                it[owner] = userId
             }
             Tables.Experience.insert {
                 it[community] = communityId
@@ -705,6 +766,18 @@ class DaoTest {
         val width = integer("width")
         val height = integer("height")
         val pixels = binary("pixels", 128 * 256)
+    }
+
+    private object LegacyCommunity : LongIdTable("Community") {
+        val banner = long("banner")
+        val avatar = long("avatar")
+        val durableId = long("durableId")
+        val owner = reference("owner", Tables.User, onDelete = ReferenceOption.CASCADE).index()
+    }
+
+    private object LegacyCommunityUserJoin : Table("CommunityUserJoin") {
+        val community = long("community")
+        val user = long("user")
     }
 
     private object LegacyExperience : LongIdTable("Experience") {
