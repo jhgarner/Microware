@@ -20,6 +20,7 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.query
 import io.ktor.server.routing.routing
+import org.h2.tools.Server
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
@@ -33,8 +34,14 @@ import kotlin.uuid.Uuid
 
 fun main() {
     prepareDb()
+    startDbToolServer()
     embeddedServer(Netty, port = 8040, host = "0.0.0.0", module = Application::module)
         .start(wait = true)
+}
+
+/** Exposes the open database to local tools such as the H2 shell; only localhost may connect. */
+private fun startDbToolServer() {
+    Server.createTcpServer("-tcpPort", "9092").start()
 }
 
 private fun prepareDb() {
