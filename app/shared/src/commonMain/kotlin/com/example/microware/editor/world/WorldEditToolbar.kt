@@ -1,11 +1,15 @@
 package com.example.microware.editor.world
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import com.example.microware.editor.ExpandedSide
 import com.example.microware.editor.Toolbar
+import com.example.microware.editor.logic.LogicTagPicker
 import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
@@ -99,11 +103,16 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
                         handler { world -> world.upsertObject(newObj) }
                     }
                 },
-                logicTags = obj.tags,
-                onToggleLogicTag = { tag ->
-                    val newObj = obj.toggleTag(tag)
-                    setExpanded(Expanded.Editor(newObj, setExpanded))
-                    handler { world -> world.upsertObject(newObj) }
+                trailingControls = {
+                    LogicTagPicker(
+                        selectedTags = obj.tags,
+                        onToggleTag = { tag ->
+                            val newObj = obj.toggleTag(tag)
+                            setExpanded(Expanded.Editor(newObj, setExpanded))
+                            handler { world -> world.upsertObject(newObj) }
+                        },
+                        modifier = Modifier.padding(8.dp),
+                    )
                 },
                 editorKey = obj.id,
                 spriteOffset = obj.offset,

@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,12 +27,10 @@ import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawQrCode
 import com.example.microware.ui.icons.drawPlayIcon
-import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawUserIcon
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.insetPadding
-import kotlinx.coroutines.launch
 
 internal data class CommunityDraft(
     val serverId: Long?,
@@ -85,8 +82,6 @@ internal fun CommunityEditor(
     onOpenExperience: (ExperienceDraft) -> Unit,
     onOpenMember: (communityId: Long, Member) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().insetPadding().height(72.dp),
@@ -119,18 +114,6 @@ internal fun CommunityEditor(
                     onClick = { onTabChange(CommunityTab.Artwork(artwork)) },
                 )
             }
-
-            if (draft.owned) {
-                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    IconButton(
-                        description = "Save community",
-                        modifier = Modifier.size(64.dp),
-                        onClick = { scope.launch { onSave(draft) } },
-                    ) {
-                        drawSaveIcon(it)
-                    }
-                }
-            }
         }
 
         when (tab) {
@@ -156,8 +139,10 @@ internal fun CommunityEditor(
             is CommunityTab.Artwork -> ArtworkCanvas(
                 sprite = draft.sprite(tab.style),
                 editorKey = draft.id,
-                onEdit = { edited: Sprite -> onChange(draft.withArtwork(tab.style, edited)) }
-                    .takeIf { draft.owned },
+                editing = ArtworkEditing(
+                    edit = { edited -> onChange(draft.withArtwork(tab.style, edited)) },
+                    save = { onSave(draft) },
+                ).takeIf { draft.owned },
                 modifier = Modifier.weight(1f),
             )
 

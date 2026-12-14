@@ -7,9 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,7 +36,6 @@ import com.example.microware.setCommunityOwner
 import com.example.microware.ui.components.IconCheckbox
 import com.example.microware.ui.icons.drawCrownIcon
 import com.example.microware.ui.icons.drawUserIcon
-import com.example.microware.util.insetPadding
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 
@@ -50,16 +47,15 @@ import kotlinx.coroutines.launch
 internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boolean) {
     val canRemoveGames = ownedCommunity || member.user == LocalUser.current
 
-    Column(Modifier.fillMaxSize().insetPadding()) {
+    PublishedGames(
+        key = member.user,
+        load = { getMemberGames(communityId, member.user) },
+        remove = if (canRemoveGames) { gameId -> removeCommunityGame(communityId, gameId) } else null,
+    ) {
         Row(Modifier.fillMaxWidth().height(72.dp)) {
             CopyableUserIcon(member.user, Modifier.size(64.dp))
             OwnerCheckbox(communityId, member, editable = ownedCommunity)
         }
-        PublishedGames(
-            key = member.user,
-            load = { getMemberGames(communityId, member.user) },
-            remove = if (canRemoveGames) { gameId -> removeCommunityGame(communityId, gameId) } else null,
-        )
     }
 }
 

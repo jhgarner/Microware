@@ -37,13 +37,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
-import com.example.microware.editor.logic.LogicTagPicker
 import com.example.microware.editor.sprite.selection.FloatingSelection
 import com.example.microware.editor.sprite.selection.SelectionCanvas
 import com.example.microware.editor.sprite.selection.SelectionOptions
-import com.example.microware.game.model.LogicTag
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.SpriteBounds
 import com.example.microware.game.sprite.scaled
@@ -98,9 +95,7 @@ fun EditableCanvas(
     editorKey: Any = Unit,
     spriteOffset: Offset = Offset.Zero,
     tools: List<SpriteEditorTool> = SpriteEditorTool.entries,
-    showLogicTagPicker: Boolean = true,
-    logicTags: Set<LogicTag> = emptySet(),
-    onToggleLogicTag: (LogicTag) -> Unit = {},
+    trailingControls: @Composable () -> Unit = {},
     positionEditor: @Composable () -> Unit,
 ) {
     var selectedTool by remember(editorKey) { mutableStateOf(tools.first()) }
@@ -231,13 +226,7 @@ fun EditableCanvas(
                 onRedo = { applyChange(history.redo()) },
             )
             Spacer(Modifier.weight(1f))
-            if (showLogicTagPicker) {
-                LogicTagPicker(
-                    selectedTags = logicTags,
-                    onToggleTag = onToggleLogicTag,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
+            trailingControls()
         }
     }
 }

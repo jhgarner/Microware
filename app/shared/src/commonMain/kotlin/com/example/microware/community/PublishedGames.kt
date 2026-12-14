@@ -29,18 +29,21 @@ import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.util.Id
+import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
 import kotlinx.coroutines.launch
 
 /**
- * Games published to a community, which anyone can drag into their library. When [remove] is
- * given, they can also be dragged to the trash to take them out of the community.
+ * A page of games published to a community under [header], which anyone can drag into their
+ * library. When [remove] is given, they can also be dragged to the trash to take them out of the
+ * community. The page fills the screen so its handles sit against the screen's edges.
  */
 @Composable
 internal fun PublishedGames(
     key: Any,
     load: suspend () -> List<Model.Game>,
     remove: (suspend (gameId: Long) -> Unit)?,
+    header: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val dragController = remember { DragController<Game>() }
@@ -55,7 +58,8 @@ internal fun PublishedGames(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().insetPadding()) {
+            header()
             LoadingContent(games, Modifier.weight(1f)) { loaded ->
                 Grid(
                     items = loaded.filterNot { it.id in removed },

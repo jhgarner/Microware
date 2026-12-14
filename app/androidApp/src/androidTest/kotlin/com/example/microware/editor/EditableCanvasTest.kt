@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import com.example.microware.Palette
+import com.example.microware.editor.logic.LogicTagPicker
 import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.ui.layout.Insets
@@ -39,6 +40,7 @@ class EditableCanvasTest {
                         commit = { sprite.value = it },
                         resize = { resized, _ -> sprite.value = resized },
                         positionEditor = {},
+                        trailingControls = { LogicTagPicker(selectedTags = setOf(), onToggleTag = {}) },
                     )
                 }
             }
