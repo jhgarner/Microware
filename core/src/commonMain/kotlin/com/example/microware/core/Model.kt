@@ -58,7 +58,11 @@ object Model {
     class Experience(val id: Long, val banner: Sprite, val games: List<Game>) {
         init {
             validateBanner(banner.width, banner.height)
-            require(games.size < 200)
+            require(games.size <= MaxGames)
+        }
+
+        companion object {
+            const val MaxGames = 199
         }
     }
 

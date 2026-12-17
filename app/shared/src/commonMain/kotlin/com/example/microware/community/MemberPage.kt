@@ -36,6 +36,7 @@ import com.example.microware.setCommunityOwner
 import com.example.microware.ui.components.IconCheckbox
 import com.example.microware.ui.icons.drawCrownIcon
 import com.example.microware.ui.icons.drawUserIcon
+import com.example.microware.util.attempt
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 
@@ -72,7 +73,8 @@ private fun OwnerCheckbox(communityId: Long, member: Member, editable: Boolean) 
     fun changeOwner(checked: Boolean) {
         owner = checked
         scope.launch {
-            if (setCommunityOwner(communityId, member.user, checked) != HttpStatusCode.OK) owner = !checked
+            val status = attempt { setCommunityOwner(communityId, member.user, checked) }
+            if (status != HttpStatusCode.OK) owner = !checked
         }
     }
 

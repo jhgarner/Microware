@@ -51,8 +51,7 @@ fun Communities() {
     var refresh by remember { mutableStateOf(0) }
     var panel by remember { mutableStateOf(listOf<CommunityPanel>()) }
     val communities = produceLoadable(refresh) {
-        runCatching { getCommunityMetadata() }.getOrElse { listOf() }
-            .map { it.toCommunityDraft() }
+        getCommunityMetadata().map { it.toCommunityDraft() }
     }
     SystemBackHandler(enabled = panel.isNotEmpty()) { panel = panel.dropLast(1) }
     fun replaceTop(updated: CommunityPanel) {
@@ -138,8 +137,8 @@ fun Communities() {
                     onChange = { replaceTop(currentPanel.copy(draft = it)) },
                     onSave = { draft ->
                         val serverId = draft.serverId ?: createCommunity()
-                        val status =
-                            updateCommunity(serverId, DurableId(), draft.avatar, draft.banner)
+                        replaceTop(currentPanel.copy(draft = draft.copy(serverId = serverId)))
+                        val status = updateCommunity(draft.toModel(serverId))
                         if (status == HttpStatusCode.OK) panel = listOf()
                         refresh++
                     },

@@ -58,6 +58,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
     willBeDeleted: MutableState<Boolean>,
 ) {
     Toolbar(
+        items = world.objects,
         dragTarget = dragTarget,
         dragSource = dragSource,
         willBeDeleted = { willBeDeleted.value = it },
@@ -85,12 +86,10 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
                     handler { world -> world.upsertObject(newObj) }
                 },
                 resize = { resizedSprite, offset ->
-                    val newObj = obj.copy(
-                        offset = offset,
-                        sprite = resizedSprite,
-                    )
-                    setExpanded(Expanded.Editor(world.clamped(newObj), setExpanded))
+                    val newObj = world.clamped(obj.copy(offset = offset, sprite = resizedSprite))
+                    setExpanded(Expanded.Editor(newObj, setExpanded))
                     handler { world -> world.upsertObject(newObj) }
+                    newObj.offset
                 },
                 positionEditor = {
                     ObjectPositionEditor(world, obj) { position ->

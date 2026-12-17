@@ -24,6 +24,9 @@ interface Identifiable<Self : Identifiable<Self>> {
 
 fun <T : Identifiable<T>> List<T>.byId(id: Id): T? = firstOrNull { it.id == id }
 
+/** [item] itself when it is already in this list, or otherwise a copy that can be added to it. */
+fun <T : Identifiable<T>> List<T>.ownOrCopy(item: T): T = if (byId(item.id) != null) item else item.newId()
+
 fun <T : Identifiable<T>> PersistentList<T>.upserting(item: T): PersistentList<T> {
     val i = indexOfFirst { it.id == item.id }.takeIf { it >= 0 }
     return if (i != null) {

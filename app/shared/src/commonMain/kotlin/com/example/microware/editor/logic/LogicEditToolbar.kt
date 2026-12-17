@@ -14,7 +14,6 @@ import com.example.microware.game.model.LogicTag
 import com.example.microware.library.Library
 import com.example.microware.ui.components.HandleEdge
 import com.example.microware.ui.gestures.DragController
-import com.example.microware.util.Id
 import com.example.microware.util.byId
 import com.example.microware.util.upserting
 
@@ -37,18 +36,18 @@ private sealed interface ExpandedLogic {
 @Composable
 internal fun BoxWithConstraintsScope.LogicEditToolbar(
     dragController: DragController<Logic>,
+    logics: List<Logic>,
     usedTags: Set<LogicTag>,
     library: Library<Logic>,
     handler: (LogicsEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
 ) {
-    fun updateLogic(id: Id, logicEvent: LogicEvent, setExpanded: (ExpandedLogic) -> Unit) {
+    fun updateLogic(logic: Logic, logicEvent: LogicEvent, setExpanded: (ExpandedLogic) -> Unit) {
         handler { logics ->
-            val oldLogic = logics.byId(id) ?: return@handler logics
-            val newLogic = logicEvent.modifyLogic(oldLogic)
+            val newLogic = logicEvent.modifyLogic(logics.byId(logic.id) ?: logic)
             setExpanded(Editor(LogicBuildHandler.Update(newLogic) {
                 updateLogic(
-                    id,
+                    newLogic,
                     it,
                     setExpanded
                 )
@@ -66,7 +65,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
                 handler { it.addingAt(0, newLogic) }
                 setExpanded(Editor(LogicBuildHandler.Update(newLogic) {
                     updateLogic(
-                        newLogic.id,
+                        newLogic,
                         it,
                         setExpanded
                     )
@@ -78,6 +77,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
 
 
     Toolbar(
+        items = logics,
         dragTarget = dragController,
         dragSource = dragController,
         willBeDeleted = { willBeDeleted.value = it },
@@ -85,7 +85,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
         trashSourceId = LogicTrashDragSource,
         fromEdge = ::fromEdge,
         dropOnEditor = { logic, setExpanded ->
-            Editor(LogicBuildHandler.Update(logic) { updateLogic(logic.id, it, setExpanded) })
+            Editor(LogicBuildHandler.Update(logic) { updateLogic(logic, it, setExpanded) })
         },
         expandToEdge = { it.edge() },
         handler = { action -> handler { logics -> action(logics) } },

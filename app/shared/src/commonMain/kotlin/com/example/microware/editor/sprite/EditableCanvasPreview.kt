@@ -35,7 +35,10 @@ fun EditableCanvasPreview() {
         EditableCanvas(
             sprite = sprite,
             commit = { sprite = it },
-            resize = { resized, _ -> sprite = resized },
+            resize = { resized, offset ->
+                sprite = resized
+                offset
+            },
             modifier = Modifier.background(Palette.OffWhite.color),
             positionEditor = {},
         )

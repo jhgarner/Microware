@@ -30,6 +30,32 @@ import org.jetbrains.exposed.v1.jdbc.update
 
 class DaoTest {
     @Test
+    fun fullExperienceStillLoadsAndOnlyAcceptsUpdates() {
+        connectToDatabase()
+        val user = Caller(Uuid.random())
+        val (communityId, experienceId) = transaction {
+            SchemaUtils.create(*gameTables)
+            val communityId = Dao.createCommunity(user).value
+            communityId to Dao.saveExperienceMetadata(
+                user,
+                SaveExperienceMetadata(null, communityId, banner()),
+            ).value
+        }
+        val gameIds = transaction {
+            List(Model.Experience.MaxGames) { Dao.publishGame(user, experienceId, emptyGame()).value }
+        }
+
+        assertFailsWith<IllegalArgumentException> {
+            transaction { Dao.publishGame(user, experienceId, emptyGame()) }
+        }
+        transaction {
+            val update = Model.Game(gameIds.first(), Model.World(emptyList()), emptyList())
+            assertEquals(gameIds.first(), Dao.publishGame(user, experienceId, update).value)
+            assertEquals(gameIds.toSet(), Dao.experiences(user, communityId).single().games.map { it.id }.toSet())
+        }
+    }
+
+    @Test
     fun experienceFlagsArePersistedAndControlPlayAndPublishing() {
         connectToDatabase()
         transaction {

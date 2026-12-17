@@ -22,6 +22,6 @@ class GlobalShelf<T : Identifiable<T>>(
     }
 }
 
-val GlobalObjects = GlobalShelf(::loadObjLibrary, ::saveObjLibrary)
-val GlobalLogics = GlobalShelf(::loadLogicLibrary, ::saveLogicLibrary)
-val GlobalGames = GlobalShelf(::loadGameLibrary, ::saveGameLibrary)
+val GlobalObjects = GlobalShelf(SavedObjects::load, SavedObjects::save)
+val GlobalLogics = GlobalShelf(SavedLogics::load, SavedLogics::save)
+val GlobalGames = GlobalShelf(SavedLibraryGames::load, SavedLibraryGames::save)

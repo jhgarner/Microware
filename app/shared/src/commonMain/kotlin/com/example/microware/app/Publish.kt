@@ -19,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -28,7 +27,6 @@ import androidx.compose.ui.unit.toIntSize
 import com.example.microware.core.Model
 import com.example.microware.game.model.Game
 import com.example.microware.game.sprite.Sprite.Companion.load
-import com.example.microware.publishGame
 import com.example.microware.publishableExperiences
 import com.example.microware.publishedAt
 import com.example.microware.ui.components.EmptyDesert
@@ -37,21 +35,14 @@ import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawTrashIcon
 import com.example.microware.ui.layout.insets
-import com.example.microware.unpublishGame
 import com.example.microware.util.produceLoadable
-import kotlinx.coroutines.launch
 
 @Composable
-fun PublishGame(
-    game: Game,
-    setGameDbId: (Long) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var refresh by remember { mutableStateOf(0) }
+internal fun PublishGame(game: Game, publisher: GamePublisher) {
     var publishedAt by remember { mutableStateOf(setOf<Long>()) }
-    val publishables = produceLoadable(refresh) { publishableExperiences() }
+    val publishables = produceLoadable(publisher.finishedRequests) { publishableExperiences() }
 
-    LaunchedEffect(refresh) {
+    LaunchedEffect(publisher.finishedRequests, game.dbId) {
         if (game.dbId != null) {
             publishedAt = runCatching { publishedAt(game.dbId).toSet() }.getOrElse { setOf() }
         }
@@ -61,21 +52,9 @@ fun PublishGame(
         PublishGame(
             publishables = loaded,
             publishedAt = publishedAt,
-            onPublish = { experienceId ->
-                scope.launch {
-                    val gameId = publishGame(experienceId, game)
-                    if (!publishedAt.contains(experienceId) && gameId != game.dbId) {
-                        setGameDbId(gameId)
-                    }
-                    refresh++
-                }
-            },
-            onUnpublish = { experienceId ->
-                scope.launch {
-                    game.dbId?.let { unpublishGame(experienceId, it) }
-                    refresh++
-                }
-            },
+            onPublish = { experienceId -> publisher.publish(game, experienceId) },
+            onUnpublish = { experienceId -> publisher.unpublish(game, experienceId) },
+            enabled = !publisher.isBusy(game),
         )
         EmptyDesert(visible = loaded.isEmpty())
     }
@@ -87,6 +66,7 @@ fun PublishGame(
     publishedAt: Set<Long>,
     onPublish: (Long) -> Unit,
     onUnpublish: (Long) -> Unit,
+    enabled: Boolean = true,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -139,6 +119,7 @@ fun PublishGame(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
+                                    enabled = enabled,
                                     onClick = { onPublish(experience.id) },
                                 ) {
                                     drawSaveIcon()
@@ -148,6 +129,7 @@ fun PublishGame(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
+                                    enabled = enabled,
                                     onClick = { onUnpublish(experience.id) },
                                 ) {
                                     drawTrashIcon()
@@ -159,6 +141,7 @@ fun PublishGame(
                                 modifier = Modifier
                                     .width(48.dp)
                                     .fillMaxHeight(),
+                                enabled = enabled,
                                 onClick = { onPublish(experience.id) },
                             ) {
                                 drawSaveIcon()

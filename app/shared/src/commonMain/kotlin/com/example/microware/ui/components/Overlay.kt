@@ -38,7 +38,7 @@ fun Overlay() {
                     )
                 )
             } finally {
-                animationState.value = null
+                if (animationState.value === overlayAnimation) animationState.value = null
             }
         }
 

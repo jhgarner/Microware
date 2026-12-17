@@ -13,6 +13,8 @@ import com.example.microware.game.model.Trigger
 import com.example.microware.game.model.World
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.SpriteCodec
+import com.example.microware.platform.StoredList
+import kotlin.test.assertContains
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -21,34 +23,26 @@ import kotlin.test.assertEquals
 class GamePersistenceTest {
     @Test
     fun legacyTapDecodesAsReleaseAndNewTriggersPersistByType() {
-        val legacyGames = StoredGames(
-            games = listOf(
-                StoredGame(
-                    dbId = null,
-                    world = GameStoredWorld(),
-                    logics = listOf(
-                        GameStoredLogic(GameStoredTrigger(type = "tap", firstTag = 7), actions = emptyList()),
-                    ),
-                ),
+        val legacyGame = StoredGame(
+            dbId = null,
+            world = GameStoredWorld(),
+            logics = listOf(
+                GameStoredLogic(GameStoredTrigger(type = "tap", firstTag = 7), actions = emptyList()),
             ),
         )
 
-        val legacyTrigger = legacyGames.toState().games.single().logics.single().trigger
+        val legacyTrigger = legacyGame.toGame().logics.single().trigger
         assertEquals(Trigger.Release(TagFilter(LogicTag(7))), legacyTrigger)
 
-        val state = GameStoreState(
-            games = persistentListOf(
-                Game(
-                    world = World(),
-                    logics = persistentListOf(
-                        Logic(Trigger.Release(TagFilter(LogicTag(7)))),
-                        Logic(Trigger.Press(TagFilter(LogicTag(8)))),
-                    ),
-                ),
+        val game = Game(
+            world = World(),
+            logics = persistentListOf(
+                Logic(Trigger.Release(TagFilter(LogicTag(7)))),
+                Logic(Trigger.Press(TagFilter(LogicTag(8)))),
             ),
         )
-        val stored = state.toStoredGames()
-        val storedTriggers = stored.games.single().logics.map { it.trigger }
+        val stored = game.toStoredGame()
+        val storedTriggers = stored.logics.map { it.trigger }
 
         assertEquals(
             listOf(
@@ -59,7 +53,7 @@ class GamePersistenceTest {
         )
         assertEquals(
             listOf(Trigger.Release(TagFilter(LogicTag(7))), Trigger.Press(TagFilter(LogicTag(8)))),
-            stored.toState().games.single().logics.map { it.trigger },
+            stored.toGame().logics.map { it.trigger },
         )
     }
 
@@ -74,7 +68,7 @@ class GamePersistenceTest {
                 "actions":[{"type":"moveTo","moverTag":4,"targetTag":5,"speed":3}]}]}]}
         """
 
-        val game = Json.decodeFromString<StoredGames>(saved).toState().games.single()
+        val game = gamesStore(saved).load().single()
 
         assertEquals(
             listOf(setOf(LogicTag(4)), emptySet()),
@@ -94,19 +88,14 @@ class GamePersistenceTest {
     fun objectsAndFiltersKeepEveryTagWhenSaved() {
         val obj = Obj(4, 4).toggleTag(LogicTag(1)).toggleTag(LogicTag(2))
         val both = TagFilter(LogicTag(1), LogicTag(2))
-        val state = GameStoreState(
-            games = persistentListOf(
-                Game(
-                    world = World().addObject(obj),
-                    logics = persistentListOf(
-                        Logic(Trigger.Press(both), listOf(Action.Move(both, Direction.N, speed = 1))),
-                    ),
+        val game = savedAndLoaded(
+            Game(
+                world = World().addObject(obj),
+                logics = persistentListOf(
+                    Logic(Trigger.Press(both), listOf(Action.Move(both, Direction.N, speed = 1))),
                 ),
             ),
         )
-
-        val encoded = Json.encodeToString(state.toStoredGames())
-        val game = Json.decodeFromString<StoredGames>(encoded).toState().games.single()
 
         assertEquals(
             setOf(LogicTag(1), LogicTag(2)),
@@ -122,10 +111,8 @@ class GamePersistenceTest {
             objects = persistentListOf(Obj(2, 2).toggleTag(LogicTag(3))),
             logics = persistentListOf(Logic(Trigger.Start, listOf(Action.Win))),
         )
-        val state = GameStoreState(games = persistentListOf(Game(World(), persistentListOf(), library)))
 
-        val encoded = Json.encodeToString(state.toStoredGames())
-        val saved = Json.decodeFromString<StoredGames>(encoded).toState().games.single().library
+        val saved = savedAndLoaded(Game(World(), persistentListOf(), library)).library
 
         assertEquals(listOf(setOf(LogicTag(3))), saved.objects.map { it.tags })
         assertEquals(library.logics.map { it.trigger to it.actions }, saved.logics.map { it.trigger to it.actions })
@@ -135,7 +122,7 @@ class GamePersistenceTest {
     fun gamesSavedBeforeLibrariesLoadWithAnEmptyLibrary() {
         val saved = """{"version":1,"games":[{"dbId":null,"world":{"objects":[]},"logics":[]}]}"""
 
-        val game = Json.decodeFromString<StoredGames>(saved).toState().games.single()
+        val game = gamesStore(saved).load().single()
 
         assertEquals(GameLibrary(), game.library)
     }
@@ -181,4 +168,52 @@ class GamePersistenceTest {
     }
 
     private val storedSprite = Json.encodeToString(SpriteCodec.encode(Sprite.empty(1, 1)))
+
+    private val storage = mutableMapOf<String, String>()
+
+    private fun gamesStore(saved: String? = null): StoredList<Game, StoredGame> {
+        if (saved != null) storage["games"] = saved
+        return StoredList(
+            key = "games",
+            field = "games",
+            serializer = StoredGame.serializer(),
+            toItem = StoredGame::toGame,
+            toRecord = Game::toStoredGame,
+            read = storage::get,
+            write = storage::set,
+        )
+    }
+
+    private fun savedAndLoaded(game: Game): Game {
+        gamesStore().save(listOf(game))
+        return gamesStore().load().single()
+    }
+
+    private val readable = """{"dbId":1,"world":{"objects":[]}}"""
+    private val fromTheFuture =
+        """{"dbId":2,"world":{"objects":[]},"logics":[{"trigger":{"type":"shake"},"actions":[]}]}"""
+
+    @Test
+    fun unreadableGamesDoNotHideTheOthersAndSurviveSaving() {
+        val store = gamesStore("""{"games":[$fromTheFuture,$readable]}""")
+
+        val games = store.load()
+        store.save(games + Game(World(), persistentListOf(), dbId = 3))
+
+        assertEquals(listOf<Long?>(1), games.map { it.dbId })
+        assertEquals(listOf<Long?>(1, 3), gamesStore().load().map { it.dbId })
+        assertContains(storage.getValue("games"), fromTheFuture)
+    }
+
+    @Test
+    fun brokenSavesAreSetAsideBeforeBeingReplaced() {
+        val store = gamesStore("not json")
+
+        store.save(store.load())
+
+        assertContains(storage.values, "not json")
+    }
+
+    @Test
+    fun savesWithoutAnyGamesAreEmpty() = assertEquals(listOf(), gamesStore("{}").load())
 }

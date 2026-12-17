@@ -47,6 +47,14 @@ sealed class PointerScope {
         return pointer
     }
 
+    suspend fun expectHeld(id: PointerId): PointerInputChange {
+        val pointer = expectFor(id)
+        if (pointer.changedToUp()) {
+            unexpected(pointer)
+        }
+        return pointer
+    }
+
     suspend fun expectTap(): PointerInputChange {
         val pointer = expectDown()
         while (true) {
@@ -96,7 +104,7 @@ sealed class PointerScope {
 
     suspend fun followPinch(chaser: (Offset, Float) -> Unit): Pair<Offset, Float> {
         var first = expectDown()
-        untilThrows<UnexpectedEvent> { first = expectFor(first.id) }
+        untilThrows<UnexpectedEvent> { first = expectHeld(first.id) }
         var second = expectDown()
         claim()
         val center = (first.position + second.position) / 2f

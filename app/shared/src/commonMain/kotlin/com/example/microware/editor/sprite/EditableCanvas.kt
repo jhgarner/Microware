@@ -86,11 +86,15 @@ private fun cellsBetween(start: Cell, end: Cell): List<Cell> {
     return cells
 }
 
+/**
+ * Edits [sprite] with the chosen [tools]. [resize] is asked to put a resized sprite at a new offset,
+ * and answers with the offset it ended up at.
+ */
 @Composable
 fun EditableCanvas(
     sprite: Sprite,
     commit: (Sprite) -> Unit,
-    resize: (sprite: Sprite, offset: Offset) -> Unit,
+    resize: (sprite: Sprite, offset: Offset) -> Offset,
     modifier: Modifier = Modifier,
     editorKey: Any = Unit,
     spriteOffset: Offset = Offset.Zero,
@@ -117,22 +121,32 @@ fun EditableCanvas(
         if (history.record(edited)) commit(edited)
     }
 
+    fun show(changed: Sprite) {
+        draft.synchronize(changed)
+        boundsState.value = SpriteBounds.original(changed)
+    }
+
+    /** Returns how far the sprite really moved, which is less than [shift] at the world's edges. */
+    fun applyResize(resized: Sprite, bounds: SpriteBounds, shift: Offset): Offset {
+        rebaseViewportForResize(
+            sprite = draft.toSprite(),
+            bounds = bounds,
+            viewportSize = viewportSizeState.value,
+            panState = panState,
+            zoomState = zoomState,
+        )
+        val newOffset = resize(resized, spriteOffset + shift)
+        show(resized)
+        return newOffset - spriteOffset
+    }
+
     fun applyChange(change: SpriteEditChange) {
-        val resizeChange = change.resize
-        if (resizeChange != null) {
-            rebaseViewportForResize(
-                sprite = draft.toSprite(),
-                bounds = resizeChange.bounds,
-                viewportSize = viewportSizeState.value,
-                panState = panState,
-                zoomState = zoomState,
-            )
-            resize(change.sprite, resizeChange.offset)
+        if (change.resize != null) {
+            applyResize(change.sprite, change.resize.bounds, change.resize.shift)
         } else {
             commit(change.sprite)
+            show(change.sprite)
         }
-        draft.synchronize(change.sprite)
-        boundsState.value = SpriteBounds.original(change.sprite)
     }
 
     Column(
@@ -191,17 +205,12 @@ fun EditableCanvas(
                 onConfirm = {
                     val bounds = boundsState.value
                     val resized = MutableSpriteDraft(history.current).resize(bounds).toSprite()
-                    if (history.record(resized, bounds, spriteOffset)) {
-                        applyChange(
-                            SpriteEditChange(
-                                sprite = resized,
-                                resize = SpriteResizeChange(
-                                    bounds,
-                                    spriteOffset + Offset(bounds.left.toFloat(), bounds.top.toFloat()),
-                                ),
-                            ),
-                        )
-                    }
+                    val shift = applyResize(
+                        resized,
+                        bounds,
+                        shift = Offset(bounds.left.toFloat(), bounds.top.toFloat()),
+                    )
+                    history.record(resized, SpriteResizeChange(bounds, shift))
                 },
             )
 
@@ -350,15 +359,15 @@ private fun BackgroundCanvas(
         ),
         label = "tileScrollOffset",
     )
+    val backgroundBrush = remember {
+        tiled(scaled(transparent, BackgroundTileSize.toInt(), BackgroundTileSize.toInt()))
+    }
 
     Canvas(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds(),
     ) {
-        val backgroundBrush = tiled(
-            scaled(transparent, BackgroundTileSize.toInt(), BackgroundTileSize.toInt()),
-        )
         if (!cropToSprite) {
             translate(-offset, offset) {
                 drawRect(

@@ -15,14 +15,18 @@ import com.example.microware.game.model.Trigger
 import com.example.microware.game.model.World
 import com.example.microware.game.sprite.SpriteCodec
 import com.example.microware.game.sprite.StoredSprite
-import com.example.microware.platform.AppStorage
+import com.example.microware.platform.StoredList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
-private const val GamesStorageKey = "microware.games.v1"
-private const val CurrentGamesVersion = 1
+internal val SavedGames = StoredList(
+    key = "microware.games.v1",
+    field = "games",
+    serializer = StoredGame.serializer(),
+    toItem = StoredGame::toGame,
+    toRecord = Game::toStoredGame,
+)
 
 // The singular `tag` fields are only read: games saved before objects could carry
 // several tags stored exactly one tag in each of them.
@@ -39,12 +43,6 @@ private fun Selector.toStoredTags(): Set<Int> = (this as? TagFilter)?.toStoredTa
 
 private fun storedSelector(parameter: Parameter?, tags: Set<Int>, legacyTag: Int?): Selector =
     parameter ?: storedFilter(tags, legacyTag)
-
-@Serializable
-internal data class StoredGames(
-    val version: Int = CurrentGamesVersion,
-    val games: List<StoredGame> = emptyList(),
-)
 
 @Serializable
 internal data class StoredGame(
@@ -103,39 +101,6 @@ internal data class GameStoredAction(
     val speed: Int? = null,
 )
 
-internal interface GameRepository {
-    fun load(): StoredGames
-    fun save(games: StoredGames)
-}
-
-internal object AppGameRepository : GameRepository {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    override fun load(): StoredGames {
-        val encoded = AppStorage.read(GamesStorageKey) ?: return StoredGames()
-        return runCatching {
-            json.decodeFromString<StoredGames>(encoded).also {
-                require(it.version == CurrentGamesVersion)
-            }
-        }.getOrDefault(StoredGames())
-    }
-
-    override fun save(games: StoredGames) {
-        AppStorage.write(GamesStorageKey, json.encodeToString(games))
-    }
-}
-
-internal fun StoredGames.toState(): GameStoreState {
-    val games = games.map(StoredGame::toGame)
-    return GameStoreState(
-        games = games.toPersistentList(),
-    )
-}
-
-internal fun GameStoreState.toStoredGames(): StoredGames = StoredGames(
-    games = games.map(Game::toStoredGame),
-)
-
 internal fun Game.toStoredGame(): StoredGame = StoredGame(
     dbId = dbId,
     world = world.toStoredWorld(),
@@ -168,14 +133,14 @@ private fun GameStoredWorld.toWorld(): World = World(
     objects = objects.map(GameStoredObj::toObj).toPersistentList(),
 )
 
-private fun Obj.toStoredObj(): GameStoredObj = GameStoredObj(
+internal fun Obj.toStoredObj(): GameStoredObj = GameStoredObj(
     offsetX = offset.x,
     offsetY = offset.y,
     sprite = SpriteCodec.encode(sprite),
     tags = tags.toStoredTags(),
 )
 
-private fun GameStoredObj.toObj(): Obj = Obj(
+internal fun GameStoredObj.toObj(): Obj = Obj(
     offset = Offset(offsetX, offsetY),
     sprite = SpriteCodec.decode(sprite),
     tags = storedTags(tags, tag),

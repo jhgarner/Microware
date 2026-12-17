@@ -226,6 +226,7 @@ fun BoxWithConstraintsScope.GameEditor(
 
             GameEditorPage.Logic -> this@GameEditor.LogicEditToolbar(
                 dragController = logicEditorState.dragController,
+                logics = game.logics,
                 willBeDeleted = logicEditorState.willBeDeleted,
                 usedTags = game.world.usedTags,
                 library = Library(

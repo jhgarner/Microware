@@ -42,6 +42,7 @@ fun Model.Game.fromModel(): Game = Game(
         objects = library.objects.map { it.toUi() }.toPersistentList(),
         logics = library.logics.map { it.toUi() }.toPersistentList(),
     ),
+    dbId = id,
 )
 
 private fun Obj.toModel(): Model.Obj = Model.Obj(

@@ -349,6 +349,11 @@ object Dao {
             it[experience] = experienceId
             it[this.game] = gameId
         }
+        val gameCount = Tables.ExperienceGameJoin
+            .selectAll()
+            .where { Tables.ExperienceGameJoin.experience eq experienceId }
+            .count()
+        require(gameCount <= Experience.MaxGames) { "The experience is full" }
         return gameId
     }
 

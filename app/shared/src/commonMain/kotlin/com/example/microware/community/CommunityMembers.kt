@@ -36,8 +36,10 @@ import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.icons.drawUserIcon
+import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 
 /**
@@ -60,8 +62,8 @@ internal fun CommunityMembers(
         tween(durationMillis = 180),
     )
     val members = produceLoadable(communityId) {
-        runCatching { getCommunityMembers(communityId).map { it.toMember() } }
-            .getOrElse { listOf() }
+        getCommunityMembers(communityId)
+            .map { it.toMember() }
             .sortedByDescending { it.user == currentUser }
     }
 
@@ -98,7 +100,10 @@ internal fun CommunityMembers(
                 wouldRemove = { wouldRemove = it },
                 onRemove = { member ->
                     removed += member.user
-                    scope.launch { removeMember(communityId, member.user) }
+                    scope.launch {
+                        val status = attempt { removeMember(communityId, member.user) }
+                        if (status != HttpStatusCode.OK) removed -= member.user
+                    }
                 },
             )
         }

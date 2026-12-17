@@ -1,6 +1,5 @@
 package com.example.microware
 
-import com.example.microware.community.Avatar
 import com.example.microware.community.Banner
 import com.example.microware.community.DurableId
 import com.example.microware.core.Headers
@@ -68,13 +67,6 @@ suspend fun getExperienceMetadatas(communityId: Long): List<Model.ExperienceMeta
         setBody(communityId)
     }.body()
 
-suspend fun getExperiences(communityId: Long): List<Model.Experience> = client.query {
-    url { server("experiences") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(communityId)
-}.body()
-
 suspend fun getExperienceGames(experienceId: Long): List<Model.Game> = client.query {
     url { server("experienceGames") }
     asUser()
@@ -138,23 +130,11 @@ suspend fun createCommunity(): Long = client.post {
     asUser()
 }.body()
 
-suspend fun updateCommunity(
-    id: Long,
-    code: DurableId,
-    avatar: Avatar,
-    banner: Banner,
-): HttpStatusCode = client.patch {
+suspend fun updateCommunity(community: Model.CommunityMetadata): HttpStatusCode = client.patch {
     url { server("updateCommunity") }
     asUser()
     contentType(ContentType.Application.Json)
-    setBody(
-        Model.CommunityMetadata(
-            id,
-            code.bits,
-            avatar.sprite.toModel(),
-            banner.sprite.toModel(),
-        ),
-    )
+    setBody(community)
 }.status
 
 suspend fun getCommunityMembers(communityId: Long): List<Model.Member> = client.query {

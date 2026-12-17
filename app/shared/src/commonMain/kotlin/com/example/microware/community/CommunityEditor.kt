@@ -54,6 +54,13 @@ internal fun Model.CommunityMetadata.toCommunityDraft() = CommunityDraft(
     id = Identifiable.nextId(),
 )
 
+internal fun CommunityDraft.toModel(serverId: Long) = Model.CommunityMetadata(
+    serverId,
+    code.bits,
+    avatar.sprite.toModel(),
+    banner.sprite.toModel(),
+)
+
 internal fun newCommunityDraft() = CommunityDraft(
     serverId = null,
     code = DurableId(),

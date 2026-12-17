@@ -242,6 +242,7 @@ fun Application.module() {
             transaction {
                 Dao.unpublishGame(caller, unpublish.experience, unpublish.game)
             }
+            call.respond(HttpStatusCode.OK, Unit)
         }
         query("/publishedAt") {
             val caller = caller()

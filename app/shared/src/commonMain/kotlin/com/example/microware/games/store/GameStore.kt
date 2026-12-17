@@ -2,7 +2,9 @@ package com.example.microware.games.store
 import com.example.microware.game.events.GamesEvent
 import com.example.microware.game.model.Game
 
+import com.example.microware.platform.StoredList
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,10 +22,10 @@ internal data class GameStoreState(
 
 @OptIn(FlowPreview::class)
 internal class GameStore(
-    repository: GameRepository,
+    savedGames: StoredList<Game, *>,
     scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(repository.load().toState())
+    private val _state = MutableStateFlow(GameStoreState(savedGames.load().toPersistentList()))
     private val pendingSaves = MutableStateFlow<GameStoreState?>(null)
 
     val state: StateFlow<GameStoreState> = _state.asStateFlow()
@@ -33,7 +35,7 @@ internal class GameStore(
             pendingSaves
                 .filterNotNull()
                 .debounce(100.milliseconds)
-                .collectLatest { repository.save(it.toStoredGames()) }
+                .collectLatest { savedGames.save(it.games) }
         }
     }
 

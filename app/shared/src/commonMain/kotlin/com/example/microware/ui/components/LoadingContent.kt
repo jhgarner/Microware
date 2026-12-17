@@ -26,13 +26,15 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.ui.icons.drawBinoculars
 import com.example.microware.ui.icons.drawDesert
+import com.example.microware.ui.icons.drawUnplugged
 import com.example.microware.util.Loadable
 
 private val BinocularsSize = DpSize(128.dp, 112.dp)
+private val PlugSize = DpSize(160.dp, 80.dp)
 private val DesertSize = DpSize(240.dp, 160.dp)
 private const val ExitMillis = 400
 
-/** Shows binoculars searching while [items] load and [content] once they have. */
+/** Shows binoculars searching while [items] load, then their [content], or a pulled plug if they failed to. */
 @Composable
 fun <T> LoadingContent(
     items: Loadable<List<T>>,
@@ -42,6 +44,26 @@ fun <T> LoadingContent(
     Box(modifier) {
         if (items is Loadable.Loaded) content(items.value)
         Searching(visible = items is Loadable.Loading)
+        Unplugged(visible = items is Loadable.Failed)
+    }
+}
+
+@Composable
+private fun BoxScope.Unplugged(visible: Boolean) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.align(Alignment.Center),
+        enter = fadeIn(tween(delayMillis = ExitMillis / 2)),
+        exit = fadeOut(),
+    ) {
+        val reach = rememberInfiniteTransition().animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 2400, easing = LinearEasing)),
+        )
+        Canvas(Modifier.size(PlugSize).semantics { contentDescription = "Could not load" }) {
+            drawUnplugged(reach.value)
+        }
     }
 }
 

@@ -12,8 +12,8 @@ import com.example.microware.game.model.Game
 import com.example.microware.game.model.fromModel
 import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.getCommunityMetadata
+import com.example.microware.getExperienceGames
 import com.example.microware.getExperienceMetadatas
-import com.example.microware.getExperiences
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.util.Loadable
 import com.example.microware.util.map
@@ -25,12 +25,11 @@ private data class ExperienceRun(val experience: PlayExperienceMetadata, val ses
 @Composable
 fun PlayPage(onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
     val experiences = produceLoadable {
-        runCatching { getCommunityMetadata() }.getOrElse { listOf() }.flatMap { community ->
+        getCommunityMetadata().flatMap { community ->
             runCatching {
                 getExperienceMetadatas(community.id).filter { it.playable }.map { metadata ->
                     PlayExperienceMetadata(
                         id = metadata.id,
-                        communityId = community.id,
                         banner = runCatching { Banner(metadata.banner.load()) }.getOrElse { defaultBanner() },
                     )
                 }
@@ -39,13 +38,7 @@ fun PlayPage(onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
     }
 
     PlayPage(experiences, onBack, onSaveGame) { metadata ->
-        runCatching {
-            getExperiences(metadata.communityId)
-                .firstOrNull { it.id == metadata.id }
-                ?.games
-                ?.map { it.fromModel() }
-                .orEmpty()
-        }.getOrElse { listOf() }
+        runCatching { getExperienceGames(metadata.id).map { it.fromModel() } }.getOrElse { listOf() }
     }
 }
 
@@ -58,7 +51,6 @@ fun PlayPage(
     val metadata = experiences.mapIndexed { index, experience ->
         PlayExperienceMetadata(
             id = index.toLong(),
-            communityId = 0,
             banner = experience.banner,
             gameCount = experience.games.size,
         )

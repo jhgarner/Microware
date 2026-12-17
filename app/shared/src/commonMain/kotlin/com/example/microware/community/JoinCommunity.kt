@@ -27,6 +27,7 @@ import com.example.microware.Palette
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCreateCommunityIcon
 import com.example.microware.ui.icons.drawJoinCommunityIcon
+import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -51,17 +52,20 @@ fun JoinCommunity(
         var submittedType by remember { mutableStateOf<SubmittedType?>(null) }
         var submitting by remember { mutableStateOf(false) }
         var shouldAnimateText by remember { mutableStateOf(true) }
+
+        fun submit(type: SubmittedType, id: DurableId?) {
+            if (submitting) return
+            submitting = true
+            submittedType = type
+            scope.launch {
+                invalid = id == null || attempt { onJoin(id) } != true
+                submitting = false
+            }
+        }
+
         DurableIdQrScanner(
             modifier = Modifier.weight(.5f),
-            onScanned = {
-                if (submitting) return@DurableIdQrScanner
-                submitting = true
-                submittedType = SubmittedType.Qr
-                scope.launch {
-                    invalid = !onJoin(it)
-                    submitting = false
-                }
-            },
+            onScanned = { submit(SubmittedType.Qr, it) },
             onInteraction = { shouldAnimateText = false },
         )
         var emojiInput by remember { mutableStateOf("") }
@@ -123,20 +127,10 @@ fun JoinCommunity(
                     description = "Join community",
                     modifier = Modifier.size(60.dp),
                     onClick = {
-                        if (submitting) return@IconButton
-                        submitting = true
-                        submittedType = SubmittedType.Emoji
-                        val id = runCatching { durableIdFromEmojis(emojiInput) }
-                            .onFailure { println(it) }
-                            .getOrNull()
-                        if (id == null) {
-                            invalid = true
-                            return@IconButton
-                        }
-                        scope.launch {
-                            invalid = !onJoin(id)
-                            submitting = false
-                        }
+                        submit(
+                            SubmittedType.Emoji,
+                            runCatching { durableIdFromEmojis(emojiInput) }.getOrNull(),
+                        )
                     },
                 ) {
                     drawJoinCommunityIcon(it)

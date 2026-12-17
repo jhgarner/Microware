@@ -18,6 +18,7 @@ import com.example.microware.game.sprite.Sprite
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.util.Id
+import com.example.microware.util.attempt
 import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -39,7 +40,7 @@ internal fun ArtworkCanvas(
         EditableCanvas(
             sprite = sprite,
             commit = editing.edit,
-            resize = { _, _ -> },
+            resize = { _, offset -> offset },
             modifier = modifier,
             editorKey = editorKey,
             tools = listOf(SpriteEditorTool.Pen, SpriteEditorTool.Bucket, SpriteEditorTool.Select),
@@ -55,7 +56,7 @@ private fun SaveButton(save: suspend () -> Unit) {
     IconButton(
         description = "Save",
         modifier = Modifier.size(64.dp),
-        onClick = { scope.launch { save() } },
+        onClick = { scope.launch { attempt(save) } },
     ) { drawSaveIcon(it) }
 }
 

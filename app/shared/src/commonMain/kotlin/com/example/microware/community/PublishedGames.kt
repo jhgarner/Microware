@@ -29,8 +29,10 @@ import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.util.Id
+import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 
 /**
@@ -42,7 +44,7 @@ import kotlinx.coroutines.launch
 internal fun PublishedGames(
     key: Any,
     load: suspend () -> List<Model.Game>,
-    remove: (suspend (gameId: Long) -> Unit)?,
+    remove: (suspend (gameId: Long) -> HttpStatusCode)?,
     header: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -54,7 +56,7 @@ internal fun PublishedGames(
         tween(durationMillis = 180),
     )
     val games = produceLoadable(key) {
-        runCatching { load().map { it.fromModel() } }.getOrElse { listOf() }
+        load().map { it.fromModel() }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
@@ -87,7 +89,10 @@ internal fun PublishedGames(
                 wouldRemove = { wouldRemove = it },
                 onRemove = { game ->
                     removed += game.id
-                    scope.launch { game.dbId?.let { remove(it) } }
+                    scope.launch {
+                        val status = game.dbId?.let { attempt { remove(it) } }
+                        if (status != HttpStatusCode.OK) removed -= game.id
+                    }
                 },
             )
         }

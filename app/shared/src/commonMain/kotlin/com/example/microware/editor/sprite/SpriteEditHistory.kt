@@ -11,9 +11,10 @@ internal data class SpriteEditChange(
     val resize: SpriteResizeChange? = null,
 )
 
+/** A resize to [bounds], and how far that moved the sprite in the world. */
 internal data class SpriteResizeChange(
     val bounds: SpriteBounds,
-    val offset: Offset,
+    val shift: Offset,
 )
 
 internal class SpriteEditHistory(initial: Sprite) {
@@ -32,25 +33,22 @@ internal class SpriteEditHistory(initial: Sprite) {
     val canUndo: Boolean get() = canUndoState.value
     val canRedo: Boolean get() = canRedoState.value
 
-    fun record(
-        sprite: Sprite,
-        bounds: SpriteBounds? = null,
-        offset: Offset = Offset.Zero,
-    ): Boolean {
-        val translated = bounds?.let { it.left != 0 || it.top != 0 } == true
-        if (sprite == current && !translated) return false
+    fun record(sprite: Sprite, resize: SpriteResizeChange? = null): Boolean {
+        if (sprite == current && resize == null) return false
 
-        val beforeResize = bounds?.let {
+        val inverseResize = resize?.let { (bounds, shift) ->
             SpriteResizeChange(
-                bounds = SpriteBounds(-it.left, -it.top, current.width - it.left, current.height - it.top),
-                offset = offset,
+                bounds = SpriteBounds(
+                    -bounds.left,
+                    -bounds.top,
+                    current.width - bounds.left,
+                    current.height - bounds.top,
+                ),
+                shift = -shift,
             )
         }
-        val afterResize = bounds?.let {
-            SpriteResizeChange(it, offset + Offset(it.left.toFloat(), it.top.toFloat()))
-        }
         undoStack.addLast(
-            Edit(SpriteEditChange(current, beforeResize), SpriteEditChange(sprite, afterResize)),
+            Edit(SpriteEditChange(current, inverseResize), SpriteEditChange(sprite, resize)),
         )
         redoStack.clear()
         currentState.value = sprite

@@ -45,7 +45,7 @@ class SpriteEditHistoryTest {
         assertEquals(edited, history.redo().sprite)
 
         val translatedBounds = SpriteBounds(-1, 0, 0, 1)
-        assertTrue(history.record(edited, translatedBounds))
+        assertTrue(history.record(edited, SpriteResizeChange(translatedBounds, Offset(-1f, 0f))))
         assertTrue(history.canUndo)
     }
 
@@ -60,7 +60,7 @@ class SpriteEditHistoryTest {
         val bounds = SpriteBounds(1, 0, 3, 2)
         val history = SpriteEditHistory(original)
 
-        history.record(cropped, bounds)
+        history.record(cropped, SpriteResizeChange(bounds, Offset(1f, 0f)))
 
         val undo = history.undo()
         assertEquals(original, undo.sprite)
@@ -73,22 +73,16 @@ class SpriteEditHistoryTest {
     }
 
     @Test
-    fun resizeUndoRestoresOriginalOffsetAndRedoReturnsTranslatedOffset() {
-        val original = Sprite.solid(1, 1, Palette.Red)
-        val resized = Sprite.solid(3, 4, Palette.Red)
-        val originalOffset = Offset(10f, 20f)
-        val bounds = SpriteBounds(-1, 2, 2, 6)
-        val history = SpriteEditHistory(original)
+    fun undoingAResizeReversesItsShiftAndRedoRepeatsIt() {
+        val history = SpriteEditHistory(Sprite.solid(1, 1, Palette.Red))
 
-        history.record(resized, bounds, originalOffset)
+        history.record(
+            Sprite.solid(3, 4, Palette.Red),
+            SpriteResizeChange(SpriteBounds(-1, 2, 2, 6), shift = Offset(-1f, 2f)),
+        )
 
-        val undo = history.undo()
-        assertEquals(original, undo.sprite)
-        assertEquals(originalOffset, undo.resize?.offset)
-
-        val redo = history.redo()
-        assertEquals(resized, redo.sprite)
-        assertEquals(Offset(9f, 22f), redo.resize?.offset)
+        assertEquals(Offset(1f, -2f), history.undo().resize?.shift)
+        assertEquals(Offset(-1f, 2f), history.redo().resize?.shift)
     }
 
     @Test

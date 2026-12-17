@@ -40,8 +40,7 @@ internal fun CommunityExperiences(
 ) {
     val dragController = remember { DragController<ExperienceDraft>() }
     val experiences = produceLoadable(communityId) {
-        runCatching { getExperienceMetadatas(communityId).map { it.toDraft(communityId) } }
-            .getOrElse { listOf() }
+        getExperienceMetadatas(communityId).map { it.toDraft(communityId) }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {

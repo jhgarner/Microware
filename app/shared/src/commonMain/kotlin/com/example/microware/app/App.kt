@@ -20,7 +20,7 @@ import com.example.microware.community.Communities
 import com.example.microware.editor.GameEditor
 import com.example.microware.game.events.GamesEvent.Companion.forGame
 import com.example.microware.games.GamesPage
-import com.example.microware.games.store.AppGameRepository
+import com.example.microware.games.store.SavedGames
 import com.example.microware.games.store.GameStore
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.play.PlayPage
@@ -40,10 +40,11 @@ fun App() {
             val gameStoreScope = rememberCoroutineScope()
             val gameStore = remember {
                 GameStore(
-                    repository = AppGameRepository,
+                    savedGames = SavedGames,
                     scope = gameStoreScope,
                 )
             }
+            val publisher = remember { GamePublisher(gameStore, gameStoreScope) }
             val gameState by gameStore.state.collectAsState()
             var selectedGameId by remember { mutableStateOf<Id?>(null) }
 
@@ -74,14 +75,7 @@ fun App() {
                                 game = game,
                                 handler = { event -> gameStore.dispatch(event.forGame(gameIndex)) },
                                 onBack = { selectedGameId = null },
-                                publish = { game ->
-                                    PublishGame(game) { dbId ->
-                                        gameStore.dispatch { games ->
-                                            val game = games[gameIndex]
-                                            games.replacingAt(gameIndex, game.copy(dbId = dbId))
-                                        }
-                                    }
-                                },
+                                publish = { PublishGame(it, publisher) },
                             )
                         }
                     }

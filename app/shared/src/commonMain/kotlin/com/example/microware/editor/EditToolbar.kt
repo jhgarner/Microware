@@ -19,6 +19,7 @@ import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Identifiable
+import com.example.microware.util.ownOrCopy
 import kotlinx.collections.immutable.PersistentList
 
 sealed interface ExpandedSide<Data> {
@@ -40,6 +41,7 @@ sealed interface ExpandedSide<Data> {
 
 @Composable
 fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
+    items: List<T>,
     dragTarget: DragTarget<T>,
     dragSource: DragSource<T>?,
     willBeDeleted: (Boolean) -> Unit,
@@ -81,7 +83,7 @@ fun <T : Identifiable<T>, Data, Expanded> BoxWithConstraintsScope.Toolbar(
         offer != null -> DrawerHandleState.Dragging(
             dragTarget,
             onGiven = { offer ->
-                setExpanded(dropOnEditor(offer.item, setExpanded))
+                setExpanded(dropOnEditor(items.ownOrCopy(offer.item), setExpanded))
             },
         )
 

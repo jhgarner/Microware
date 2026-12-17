@@ -462,7 +462,7 @@ private fun IntegerSlider(
                 cap = StrokeCap.Round,
             )
         }
-        DrawTicks(activeColor, inactiveColor, zoomMin, zoomMax, value)
+        if (zoomMin < zoomMax) DrawTicks(activeColor, inactiveColor, zoomMin, zoomMax, value)
         ValueIndicator(
             value = value,
             color = activeColor.color,
