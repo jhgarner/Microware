@@ -1,6 +1,10 @@
 package com.example.microware.ui.layout
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeContent
@@ -18,6 +22,9 @@ data class Insets(val window: WindowInsets, val density: Density) {
         fun new(): Insets =
             Insets(WindowInsets.safeContent.exclude(WindowInsets.ime), LocalDensity.current)
     }
+
+    fun except(sides: WindowInsetsSides) = copy(window = window.exclude(window.only(sides)))
+    fun asPadding(): PaddingValues = window.asPaddingValues(density)
 
     fun top() = window.getTop(density)
     fun topDp() = (top() / density.density).dp

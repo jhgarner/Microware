@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +47,7 @@ import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
 import com.example.microware.ui.gestures.racing
 import com.example.microware.ui.gestures.sequence
+import com.example.microware.ui.layout.WithControls
 import com.example.microware.ui.layout.insets
 import kotlin.math.abs
 import kotlin.math.floor
@@ -149,14 +149,13 @@ fun EditableCanvas(
         }
     }
 
-    Column(
+    WithControls(
         modifier = modifier.fillMaxSize().padding(
             start = insets.leftDp(),
             end = insets.rightDp(),
             bottom = insets.bottomDp(),
         ),
-    ) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        main = {
             if (selectedTool == SpriteEditorTool.Position) {
                 positionEditor()
             } else {
@@ -174,7 +173,8 @@ fun EditableCanvas(
                     commit = recordAndCommit,
                 )
             }
-        }
+        },
+    ) {
         when (selectedTool) {
             SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> Row(
                 modifier = Modifier.fillMaxWidth(),

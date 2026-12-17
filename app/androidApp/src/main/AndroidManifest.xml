@@ -18,6 +18,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
             android:name=".platform.android.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

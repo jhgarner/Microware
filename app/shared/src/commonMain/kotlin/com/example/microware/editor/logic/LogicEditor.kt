@@ -1,5 +1,6 @@
 package com.example.microware.editor.logic
 
+import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,12 +49,10 @@ import com.example.microware.game.model.Selector
 import com.example.microware.game.model.TagFilter
 import com.example.microware.game.model.Trigger
 import com.example.microware.game.model.parameters
-import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.components.IconPopupButton
 import com.example.microware.ui.components.IntegerSliderControl
 import com.example.microware.ui.components.IntegerSliderDimension
-import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.icons.drawAction
 import com.example.microware.ui.icons.drawArrowIcon
@@ -137,7 +135,11 @@ internal fun LogicEditorContent(
         applyLogicsChange(updatedLogics)
     }
 
-    Column(modifier) {
+    Column(
+        modifier
+            .padding(insets.asPadding())
+            .padding(toolbarClearance()),
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,7 +158,6 @@ internal fun LogicEditorContent(
                 showsGhost = true,
             )
         }
-        Spacer(Modifier.height(HandleSize + TrashGap + insets.bottomDp()))
     }
 }
 

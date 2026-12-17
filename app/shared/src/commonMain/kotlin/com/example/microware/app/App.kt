@@ -27,6 +27,8 @@ import com.example.microware.play.PlayPage
 import com.example.microware.ui.components.Overlay
 import com.example.microware.ui.layout.Insets
 import com.example.microware.ui.layout.LocalInsets
+import com.example.microware.ui.layout.LocalToolbarSide
+import com.example.microware.ui.layout.ToolbarSide
 import com.example.microware.util.Id
 
 @Composable
@@ -50,6 +52,7 @@ fun App() {
 
             CompositionLocalProvider(
                 LocalInsets provides Insets.new(),
+                LocalToolbarSide provides ToolbarSide.of(maxWidth, maxHeight),
                 LocalUser provides remember { User.loadOrCreate() },
             ) {
                 var navigation by remember { mutableStateOf<HomeNavigation?>(null) }

@@ -3,9 +3,7 @@ package com.example.microware.community
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -24,16 +22,16 @@ import com.example.microware.createCommunity
 import com.example.microware.getCommunityMetadata
 import com.example.microware.joinCommunity
 import com.example.microware.platform.SystemBackHandler
-import com.example.microware.ui.components.ButtonHandle
-import com.example.microware.ui.components.DrawerButtonState
 import com.example.microware.ui.components.Grid
-import com.example.microware.ui.components.HandlePresentation
+import com.example.microware.ui.components.Handle
 import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.HandleType
+import com.example.microware.ui.components.HiddenToolbar
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.toolbarClearance
 import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
-import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.updateCommunity
 import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
@@ -65,7 +63,10 @@ fun Communities() {
             null -> {
                 val dragController = remember { DragController<CommunityDraft>() }
                 Column(
-                    modifier = Modifier.dragObserver(dragController).insetPadding(),
+                    modifier = Modifier
+                        .dragObserver(dragController)
+                        .insetPadding()
+                        .padding(toolbarClearance(HandleSize)),
                 ) {
                     LoadingContent(communities, Modifier.weight(1f)) { loaded ->
                         Grid(
@@ -90,29 +91,14 @@ fun Communities() {
                             },
                         )
                     }
-                    Spacer(Modifier.height(HandleSize))
                 }
 
-                val isDragging = dragController.offer != null
-                var isHovered by remember { mutableStateOf(false) }
-                ButtonHandle(
-                    type = if (isDragging) HandleType.Edit else HandleType.Create,
-                    highlight = isHovered,
-                    state = if (isDragging) {
-                        DrawerButtonState.Dragging
-                    } else {
-                        DrawerButtonState.Waiting {
-                            panel += listOf(CommunityPanel.Join)
-                        }
-                    },
-                    modifier = Modifier.dropTarget(
-                        dragController = dragController,
-                        onGiven = { panel += listOf(CommunityPanel.Edit(it.item)) },
-                        onEnter = { isHovered = true },
-                        onExit = { isHovered = false },
-                        onEnd = { isHovered = false },
+                Toolbar(
+                    state = rememberToolbarState(dragController),
+                    editor = Handle(
+                        onTap = { panel += listOf(CommunityPanel.Join) },
+                        onDrop = { panel += listOf(CommunityPanel.Edit(it.item)) },
                     ),
-                    presentation = HandlePresentation.FloatingAction,
                 )
             }
 
@@ -126,7 +112,7 @@ fun Communities() {
                     },
                     onCreate = { panel += listOf(CommunityPanel.Edit(newCommunityDraft())) },
                 )
-                ButtonHandle(HandleType.Create)
+                HiddenToolbar()
             }
 
             is CommunityPanel.Edit -> {
@@ -149,7 +135,7 @@ fun Communities() {
                         panel += listOf(CommunityPanel.Profile(communityId, member, currentPanel.draft.owned))
                     },
                 )
-                if (currentPanel.tab !in tabsWithFloatingHandles) ButtonHandle(HandleType.Edit)
+                if (currentPanel.tab !in tabsWithToolbars) HiddenToolbar()
             }
 
             is CommunityPanel.Experience -> {
@@ -159,15 +145,15 @@ fun Communities() {
                     onChange = { replaceTop(currentPanel.copy(draft = it)) },
                     onSaved = { panel = panel.dropLast(1) },
                 )
-                ButtonHandle(HandleType.Edit)
+                HiddenToolbar()
             }
 
             is CommunityPanel.Profile -> {
                 MemberPage(currentPanel.communityId, currentPanel.member, currentPanel.owned)
-                ButtonHandle(HandleType.Edit)
+                HiddenToolbar()
             }
         }
     }
 }
 
-private val tabsWithFloatingHandles = setOf(CommunityTab.Experiences, CommunityTab.Members)
+private val tabsWithToolbars = setOf(CommunityTab.Experiences, CommunityTab.Members)

@@ -6,11 +6,9 @@ import com.example.microware.game.model.Game
 import com.example.microware.library.GlobalGames
 import com.example.microware.library.Library
 import com.example.microware.library.Shelf
-import com.example.microware.ui.components.DrawerHandleState
 import com.example.microware.ui.components.ItemLook
 import com.example.microware.ui.components.originatesFromGrid
-import com.example.microware.ui.gestures.DragSource
-import com.example.microware.ui.gestures.DragTarget
+import com.example.microware.ui.gestures.Offer
 
 private val GameLook = ItemLook<Game>(size = { DpSize(64.dp, 128.dp) }, preview = { GamePreview(it) })
 
@@ -23,11 +21,7 @@ internal val GamesLibrary = Library(GlobalGames, GameLook)
  */
 internal fun Library<Game>.saveCopy(game: Game) = save(game.copy(dbId = null))
 
-/** Keeps a copy of every game dropped on the library, other than those already taken from it. */
-internal fun keepingInGamesLibrary(dragTarget: DragTarget<Game>) =
-    DrawerHandleState.Dragging<Game, DragSource<Game>>(
-        dragTarget = dragTarget,
-        onGiven = { offer ->
-            if (!offer.originatesFromGrid(Shelf.Global)) GamesLibrary.saveCopy(offer.item)
-        },
-    )
+/** Keeps a copy of a game dropped on the library, unless it was taken from the library already. */
+internal fun keepInGamesLibrary(offer: Offer<Game>) {
+    if (!offer.originatesFromGrid(Shelf.Global)) GamesLibrary.saveCopy(offer.item)
+}

@@ -1,12 +1,16 @@
 package com.example.microware.community
 
+import androidx.compose.foundation.layout.padding
+import com.example.microware.games.keepInGamesLibrary
+import com.example.microware.library.libraryHandle
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +25,6 @@ import com.example.microware.game.model.Game
 import com.example.microware.game.model.fromModel
 import com.example.microware.games.GamePreview
 import com.example.microware.games.GamesLibrary
-import com.example.microware.games.keepingInGamesLibrary
-import com.example.microware.library.LibraryDrawer
 import com.example.microware.ui.components.Grid
 import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.LoadingContent
@@ -60,7 +62,13 @@ internal fun PublishedGames(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
-        Column(Modifier.fillMaxSize().insetPadding()) {
+        val toolbar = rememberToolbarState(dragController)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .insetPadding()
+                .then(if (remove != null) Modifier.padding(toolbarClearance(HandleSize)) else Modifier),
+        ) {
             header()
             LoadingContent(games, Modifier.weight(1f)) { loaded ->
                 Grid(
@@ -74,27 +82,23 @@ internal fun PublishedGames(
                     preview = { GamePreview(it) },
                 )
             }
-            if (remove != null) Spacer(Modifier.height(HandleSize))
         }
 
-        LibraryDrawer(
-            state = keepingInGamesLibrary(dragController).takeIf { dragController.offer != null },
-            gameDragTarget = dragController,
-            setExpanded = {},
-            library = GamesLibrary,
+        Toolbar(
+            state = toolbar,
+            trash = remove?.let {
+                removeHandle(
+                    wouldRemove = { wouldRemove = it },
+                    onRemove = { game ->
+                        removed += game.id
+                        scope.launch {
+                            val status = game.dbId?.let { attempt { remove(it) } }
+                            if (status != HttpStatusCode.OK) removed -= game.id
+                        }
+                    },
+                )
+            },
+            library = libraryHandle(toolbar, GamesLibrary, source = null, keep = ::keepInGamesLibrary),
         )
-        if (remove != null) {
-            RemoveHandle(
-                dragController = dragController,
-                wouldRemove = { wouldRemove = it },
-                onRemove = { game ->
-                    removed += game.id
-                    scope.launch {
-                        val status = game.dbId?.let { attempt { remove(it) } }
-                        if (status != HttpStatusCode.OK) removed -= game.id
-                    }
-                },
-            )
-        }
     }
 }

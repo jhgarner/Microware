@@ -4,49 +4,31 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.example.microware.editor.ExpandedSide
-import com.example.microware.editor.Toolbar
+import com.example.microware.editor.EditorDrawer
 import com.example.microware.editor.logic.LogicTagPicker
 import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
 import com.example.microware.library.Library
-import com.example.microware.ui.components.HandleEdge
+import com.example.microware.library.libraryHandle
+import com.example.microware.ui.components.Handle
+import com.example.microware.ui.components.HandleSlot
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.trashHandle
 import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
+import com.example.microware.util.ownOrCopy
 
 private object ObjectTrashGridSource
-
-private sealed interface Expanded {
-    fun edge(): ExpandedSide<ObjUpdater>
-
-    data object Trash : Expanded {
-        override fun edge() = ExpandedSide.Trash<ObjUpdater>()
-    }
-
-    data class Editor(val obj: Obj, val setExpanded: (Expanded) -> Unit) : Expanded {
-        override fun edge() = ExpandedSide.Editor(ObjUpdater(obj, setExpanded))
-    }
-
-    data object Library : Expanded {
-        override fun edge() = ExpandedSide.Library<ObjUpdater>()
-    }
-
-    companion object {
-        fun fromEdge(edge: HandleEdge?, setExpanded: (Expanded) -> Unit): Expanded? = when (edge) {
-            null -> null
-            HandleEdge.Left -> Trash
-            HandleEdge.Bottom -> Editor(Obj(20, 20), setExpanded)
-            HandleEdge.Right -> Library
-        }
-    }
-}
-
-private data class ObjUpdater(val obj: Obj, val setExpanded: (Expanded) -> Unit)
 
 @Composable
 fun BoxWithConstraintsScope.WorldEditToolbar(
@@ -57,17 +39,21 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
     handler: (WorldEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
 ) {
+    val toolbar = rememberToolbarState(dragTarget)
+    var editing by remember { mutableStateOf(Obj(20, 20)) }
+    fun edit(obj: Obj) {
+        editing = obj
+        toolbar.open(HandleSlot.Middle)
+    }
+
     Toolbar(
-        items = world.objects,
-        dragTarget = dragTarget,
-        dragSource = dragSource,
-        willBeDeleted = { willBeDeleted.value = it },
-        library = library,
-        fromEdge = Expanded::fromEdge,
-        dropOnEditor = Expanded::Editor,
-        expandToEdge = { it.edge() },
-        handler = { action -> handler { world -> world.copy(objects = action(world.objects)) } },
-        garbagePanel = { source, garbage ->
+        state = toolbar,
+        trash = trashHandle(
+            source = dragSource,
+            sourceId = ObjectTrashGridSource,
+            onHover = { willBeDeleted.value = it },
+            onDelete = { obj -> handler { it.copy(objects = it.objects.removeAll { each -> each.id == obj.id }) } },
+        ) { source, garbage ->
             ObjectTable(
                 items = garbage,
                 dragSource = source,
@@ -75,47 +61,43 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
                 sourceId = ObjectTrashGridSource,
             )
         },
-        editorPanel = { objUpdater ->
-            val obj = objUpdater.obj
-            val setExpanded = objUpdater.setExpanded
-            EditableCanvas(
-                sprite = obj.sprite,
-                commit = { committedSprite ->
-                    val newObj = obj.copy(sprite = committedSprite)
-                    setExpanded(Expanded.Editor(newObj, setExpanded))
-                    handler { world -> world.upsertObject(newObj) }
-                },
-                resize = { resizedSprite, offset ->
-                    val newObj = world.clamped(obj.copy(offset = offset, sprite = resizedSprite))
-                    setExpanded(Expanded.Editor(newObj, setExpanded))
-                    handler { world -> world.upsertObject(newObj) }
-                    newObj.offset
-                },
-                positionEditor = {
-                    ObjectPositionEditor(world, obj) { position ->
-                        val newObj = world.clamped(
-                            obj.copy(
-                                offset = Offset(position.x.toFloat(), position.y.toFloat()),
-                            ),
-                        )
-                        setExpanded(Expanded.Editor(newObj, setExpanded))
-                        handler { world -> world.upsertObject(newObj) }
-                    }
-                },
-                trailingControls = {
-                    LogicTagPicker(
-                        selectedTags = obj.tags,
-                        onToggleTag = { tag ->
-                            val newObj = obj.toggleTag(tag)
-                            setExpanded(Expanded.Editor(newObj, setExpanded))
-                            handler { world -> world.upsertObject(newObj) }
-                        },
-                        modifier = Modifier.padding(8.dp),
-                    )
-                },
-                editorKey = obj.id,
-                spriteOffset = obj.offset,
-            )
+        editor = Handle(
+            onTap = { edit(Obj(20, 20)) },
+            onDrop = { edit(world.objects.ownOrCopy(it.item)) },
+        ) {
+            EditorDrawer {
+                ObjectEditor(world, editing) { changed ->
+                    editing = changed
+                    handler { it.upsertObject(changed) }
+                }
+            }
         },
+        library = libraryHandle(toolbar, library, dragSource),
     )
 }
+
+/** Paints, places and tags [obj], handing every change to [save]. */
+@Composable
+private fun ObjectEditor(world: World, obj: Obj, save: (Obj) -> Unit) = EditableCanvas(
+    sprite = obj.sprite,
+    commit = { save(obj.copy(sprite = it)) },
+    resize = { resizedSprite, offset ->
+        world.clamped(obj.copy(offset = offset, sprite = resizedSprite))
+            .also(save)
+            .offset
+    },
+    positionEditor = {
+        ObjectPositionEditor(world, obj) { position ->
+            save(world.clamped(obj.copy(offset = Offset(position.x.toFloat(), position.y.toFloat()))))
+        }
+    },
+    trailingControls = {
+        LogicTagPicker(
+            selectedTags = obj.tags,
+            onToggleTag = { save(obj.toggleTag(it)) },
+            modifier = Modifier.padding(8.dp),
+        )
+    },
+    editorKey = obj.id,
+    spriteOffset = obj.offset,
+)

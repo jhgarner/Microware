@@ -9,13 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -29,13 +30,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
@@ -45,215 +43,145 @@ import com.example.microware.editor.world.CreateTarget
 import com.example.microware.library.LibraryTarget
 import com.example.microware.ui.icons.ChevronDirection
 import com.example.microware.ui.icons.ChevronIcon
-import com.example.microware.ui.layout.Insets
-import com.example.microware.ui.layout.LocalInsets
 import com.example.microware.util.toPx
-import kotlin.math.roundToInt
-
-@Immutable
-enum class HandleEdge(val innerAlignment: Alignment) {
-    Left(innerAlignment = Alignment.CenterEnd),
-    Right(innerAlignment = Alignment.BottomStart),
-    Bottom(innerAlignment = Alignment.TopCenter),
-}
-
-enum class HandlePresentation {
-    EdgeAttached,
-    FloatingAction,
-}
 
 internal const val HandleMorphDurationMillis = 180
 
+/** How far a resting handle tucks into its edge, in pixels. */
+private const val RestingTuck = 16f
+
+@Immutable
 enum class HandleType(
     val foreground: Palette,
     val highlight: Palette,
-    val edge: HandleEdge,
+    val slot: HandleSlot,
     val content: @Composable (Color) -> Unit,
 ) {
     Trash(
         foreground = Palette.Maroon,
         highlight = Palette.Red,
-        edge = HandleEdge.Left,
+        slot = HandleSlot.Start,
         content = ::TrashControls,
     ),
     Create(
         foreground = Palette.Navy,
         highlight = Palette.Cyan,
-        edge = HandleEdge.Bottom,
+        slot = HandleSlot.Middle,
         content = { CreateTarget(it, false) },
     ),
     Edit(
         foreground = Palette.Navy,
         highlight = Palette.Cyan,
-        edge = HandleEdge.Bottom,
+        slot = HandleSlot.Middle,
         content = { CreateTarget(it, true) },
     ),
     Library(
         foreground = Palette.Forest,
         highlight = Palette.Green,
-        edge = HandleEdge.Right,
+        slot = HandleSlot.End,
         content = ::LibraryTarget,
     ),
 }
 
-// Rect bounds are relative to the edge alignment, so they remain reusable across parent pages.
-private fun restingRectForEdge(
-    edge: HandleEdge,
-    floatingAction: Boolean,
-    insets: Insets,
-    handleSize: Float,
-): Rect {
-    val size = when (edge) {
-        HandleEdge.Left -> Size(handleSize + insets.left(), handleSize)
-        HandleEdge.Right -> Size(handleSize + insets.right(), handleSize)
-        HandleEdge.Bottom if floatingAction -> Size(handleSize, handleSize)
-        HandleEdge.Bottom -> Size(handleSize, handleSize + insets.bottom())
-    }
-    val topOffset = when {
-        edge != HandleEdge.Bottom -> -insets.bottom().toFloat()
-        floatingAction -> -insets.bottom().toFloat()
-        else -> 0f
-    }
-    return Rect(Offset(0f, topOffset), size)
+sealed interface HandleState {
+    /** Out of sight beyond its edge. */
+    data object Gone : HandleState
+
+    /** Tucked partly into its edge, waiting to be tapped. */
+    data class Resting(val onTap: () -> Unit) : HandleState
+
+    /** All the way out, ready to be given whatever is being dragged. */
+    data object Receiving : HandleState
+
+    /**
+     * Pulled across the screen by its open drawer, or past the far side when the drawer
+     * [covered] it. Tapping it closes the drawer.
+     */
+    data class Open(val onClose: () -> Unit, val covered: Boolean = false) : HandleState
 }
 
-private fun HandleEdge.alignment() = when (this) {
-    HandleEdge.Left -> Alignment.BottomStart
-    HandleEdge.Right -> Alignment.BottomEnd
-    HandleEdge.Bottom -> Alignment.BottomCenter
-}
-
-private fun fullyHiddenRect(rect: Rect, edge: HandleEdge) = when (edge) {
-    HandleEdge.Left -> rect.translate(-rect.width, 0f)
-    HandleEdge.Right -> rect.translate(rect.width, 0f)
-    HandleEdge.Bottom -> Rect(0f, rect.height, rect.width, rect.height * 2f)
-}
-
-sealed interface DrawerButtonState {
-    val onClick: (() -> Unit)? get() = null
-
-    data class Waiting(override val onClick: () -> Unit) : DrawerButtonState
-    data object Dragging : DrawerButtonState
-    data class Expanded(override val onClick: () -> Unit) : DrawerButtonState
-}
-
+/**
+ * A handle on the toolbar. A [floating] handle is a button of its own, while any other is
+ * attached to its edge, where its drawer comes from.
+ */
 @Composable
 fun BoxWithConstraintsScope.ButtonHandle(
     type: HandleType,
+    state: HandleState = HandleState.Gone,
     highlight: Boolean = false,
-    state: DrawerButtonState? = null,
-    hiddenSlide: Int = 16,
+    floating: Boolean = false,
     modifier: Modifier = Modifier,
-    presentation: HandlePresentation = HandlePresentation.EdgeAttached,
 ) {
-    val isFloatingAction = presentation == HandlePresentation.FloatingAction
-    val foreground = if (highlight) type.highlight else type.foreground
-    val insets = LocalInsets.current
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val handleSizePx = with(density) { HandleSize.toPx() }
-    val restingRect = restingRectForEdge(
-        type.edge,
-        isFloatingAction,
-        insets,
-        handleSizePx,
+    val frame = toolbarFrame()
+    val slot = type.slot
+    val edge = frame.edgeOf(slot)
+    val out = frame.receivingRect(slot, floating, HandleSize.toPx())
+    val target = frame.toScreen(
+        when (state) {
+            HandleState.Gone -> frame.hiddenAtEdge(slot, out)
+            is HandleState.Resting -> frame.tuckedIntoEdge(slot, out, RestingTuck)
+            HandleState.Receiving -> out
+            is HandleState.Open if state.covered -> frame.pastFarSide(slot, out)
+            is HandleState.Open -> frame.acrossScreen(slot, out)
+        },
     )
-    val openSlide = when (type.edge) {
-        HandleEdge.Left -> IntOffset(
-            (maxWidth.toPx() - HandleSize.toPx() - insets.right() - insets.left()).toInt(),
-            0,
-        )
 
-        HandleEdge.Right -> IntOffset(
-            (-maxWidth.toPx() + HandleSize.toPx() + insets.left() + insets.right()).toInt(),
-            0,
-        )
-
-        HandleEdge.Bottom -> IntOffset(
-            0,
-            (-maxHeight.toPx() + insets.top() + restingRect.height).toInt(),
-        )
-    }
-    val hidingOffset = when (type.edge) {
-        HandleEdge.Left -> IntOffset(-hiddenSlide, 0)
-        HandleEdge.Right -> IntOffset(hiddenSlide, 0)
-        HandleEdge.Bottom -> IntOffset(0, hiddenSlide)
-    }
-    val targetRect = when (state) {
-        null -> fullyHiddenRect(restingRect, type.edge)
-        is DrawerButtonState.Expanded -> restingRect.translate(openSlide.toOffset())
-        DrawerButtonState.Dragging -> restingRect
-        is DrawerButtonState.Waiting -> restingRect.translate(hidingOffset.toOffset())
-    }
     val layer = LocalDrawerLayer.current
-    val rect = layer.rectProgression.getOrPut(type.edge) {
-        Animatable(fullyHiddenRect(restingRect, type.edge), Rect.VectorConverter)
+    val rect = layer.rectProgression.getOrPut(slot) {
+        Animatable(frame.toScreen(frame.hiddenAtEdge(slot, out)), Rect.VectorConverter)
     }
-    LaunchedEffect(targetRect) {
-        rect.animateTo(targetRect, tween(durationMillis = HandleMorphDurationMillis))
+    LaunchedEffect(target) {
+        rect.animateTo(target, tween(durationMillis = HandleMorphDurationMillis))
     }
-    val animatedRect = rect.value
-    val animatedSize = with(density) {
-        DpSize(animatedRect.width.toDp(), animatedRect.height.toDp())
-    }
-    val morph = remember(type.edge, animatedSize, density, layoutDirection) {
-        val cornerRadius = with(density) { 8.dp.toPx() }
-        Morph(
-            start = handlePolygon(
-                animatedRect.width,
-                animatedRect.height,
-                cornerRadius,
-                openEdge = null,
-                layoutDirection = layoutDirection,
-            ),
-            end = handlePolygon(
-                animatedRect.width,
-                animatedRect.height,
-                cornerRadius,
-                type.edge,
-                layoutDirection,
-            ),
-        )
-    }
-    val morphProgress = layer.morphProgression.getOrPut(type.edge) {
-        Animatable(0f)
-    }
-    LaunchedEffect(isFloatingAction) {
+    val morphProgress = layer.morphProgression.getOrPut(slot) { Animatable(0f) }
+    LaunchedEffect(floating) {
         morphProgress.animateTo(
-            if (isFloatingAction) 0f else 1f,
+            if (floating) 0f else 1f,
             tween(durationMillis = HandleMorphDurationMillis),
         )
     }
-    val shape = MorphHandleShape(morph, morphProgress.value)
-    var targetModifier = Modifier
-        .zIndex(DrawerHandleZIndex)
-        .size(animatedSize)
-        .align(type.edge.alignment())
-        .offset {
-            IntOffset(animatedRect.left.roundToInt(), animatedRect.top.roundToInt())
-        }
-        .then(modifier)
-        .shadow(OverlayShadowElevation, shape)
-        .background(Palette.OffWhite.color, shape)
 
-    state?.onClick?.let {
-        targetModifier = targetModifier.clickable(onClick = it)
+    val size = rect.value.size
+    val sizeDp = with(LocalDensity.current) { size.toDpSize() }
+    val cornerRadius = 8.dp.toPx()
+    val morph = remember(edge, size, cornerRadius) {
+        Morph(
+            start = handlePolygon(size, cornerRadius, openEdge = null),
+            end = handlePolygon(size, cornerRadius, openEdge = edge),
+        )
     }
+    val shape = MorphHandleShape(morph, morphProgress.value)
+    val onClick = when (state) {
+        is HandleState.Resting -> state.onTap
+        is HandleState.Open -> state.onClose
+        HandleState.Gone, HandleState.Receiving -> null
+    }
+    val foreground = if (highlight) type.highlight else type.foreground
 
-    Box(modifier = targetModifier) {
+    Box(
+        modifier = Modifier
+            .zIndex(DrawerHandleZIndex)
+            .align(AbsoluteAlignment.TopLeft)
+            .absoluteOffset { rect.value.topLeft.round() }
+            .size(sizeDp)
+            .then(modifier)
+            .shadow(OverlayShadowElevation, shape)
+            .background(Palette.OffWhite.color, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
         HandleBorder(
-            openEdge = type.edge,
+            openEdge = edge,
             color = foreground.color,
             morphProgress = morphProgress.value,
         )
-        Box(modifier = Modifier.size(HandleSize).align(type.edge.innerAlignment)) {
+        Box(modifier = Modifier.size(HandleSize).align(edge.iconAlignment())) {
             Crossfade(
-                targetState = state is DrawerButtonState.Expanded,
+                targetState = state is HandleState.Open,
                 animationSpec = tween(durationMillis = 180),
                 label = "handle icon",
-            ) { expanded ->
-                if (expanded) {
-                    ChevronIcon(direction = type.edge.chevronDirection(), color = foreground.color)
+            ) { open ->
+                if (open) {
+                    ChevronIcon(direction = edge.chevronDirection(), color = foreground.color)
                 } else {
                     type.content(foreground.color)
                 }
@@ -262,60 +190,35 @@ fun BoxWithConstraintsScope.ButtonHandle(
     }
 }
 
-private fun handlePolygon(
-    width: Float,
-    height: Float,
-    cornerRadius: Float,
-    openEdge: HandleEdge?,
-    layoutDirection: LayoutDirection,
-) = RoundedPolygon(
+/** Where a handle in [slot] sits when it is all the way out. */
+private fun ToolbarFrame.receivingRect(slot: HandleSlot, floating: Boolean, handleSize: Float): Rect {
+    val center = width / 2
+    return when (slot) {
+        HandleSlot.Start -> Rect(0f, height - bottom - handleSize, handleSize + left, height - bottom)
+        HandleSlot.Middle if floating ->
+            Rect(center - handleSize / 2, height - bottom - handleSize, center + handleSize / 2, height - bottom)
+
+        HandleSlot.Middle ->
+            Rect(center - handleSize / 2, height - bottom - handleSize, center + handleSize / 2, height)
+
+        HandleSlot.End -> Rect(width - right - handleSize, height - bottom - handleSize, width, height - bottom)
+    }
+}
+
+/** The edge a handle is attached to is open, so the handle looks like it grows out of the screen. */
+private fun handlePolygon(size: Size, cornerRadius: Float, openEdge: ScreenEdge?) = RoundedPolygon(
     vertices = floatArrayOf(
         0f, 0f,
-        width, 0f,
-        width, height,
-        0f, height,
+        size.width, 0f,
+        size.width, size.height,
+        0f, size.height,
     ),
-    perVertexRounding = when (openEdge) {
-        null -> List(4) { CornerRounding(cornerRadius) }
-        HandleEdge.Left -> if (layoutDirection == LayoutDirection.Ltr) {
-            listOf(
-                CornerRounding(0f),
-                CornerRounding(cornerRadius),
-                CornerRounding(cornerRadius),
-                CornerRounding(0f),
-            )
-        } else {
-            listOf(
-                CornerRounding(cornerRadius),
-                CornerRounding(0f),
-                CornerRounding(0f),
-                CornerRounding(cornerRadius),
-            )
-        }
-
-        HandleEdge.Right -> if (layoutDirection == LayoutDirection.Ltr) {
-            listOf(
-                CornerRounding(cornerRadius),
-                CornerRounding(0f),
-                CornerRounding(0f),
-                CornerRounding(cornerRadius),
-            )
-        } else {
-            listOf(
-                CornerRounding(0f),
-                CornerRounding(cornerRadius),
-                CornerRounding(cornerRadius),
-                CornerRounding(0f),
-            )
-        }
-
-        HandleEdge.Bottom -> listOf(
-            CornerRounding(cornerRadius),
-            CornerRounding(cornerRadius),
-            CornerRounding(0f),
-            CornerRounding(0f),
-        )
-    },
+    perVertexRounding = listOf(
+        setOf(ScreenEdge.Left, ScreenEdge.Top),
+        setOf(ScreenEdge.Top, ScreenEdge.Right),
+        setOf(ScreenEdge.Right, ScreenEdge.Bottom),
+        setOf(ScreenEdge.Bottom, ScreenEdge.Left),
+    ).map { cornerEdges -> CornerRounding(if (openEdge in cornerEdges) 0f else cornerRadius) },
 )
 
 private class MorphHandleShape(
@@ -347,25 +250,31 @@ private class MorphHandleShape(
     }
 }
 
-@Composable
-private fun HandleEdge.chevronDirection() = when (this) {
-    HandleEdge.Left -> ChevronDirection.Left
-    HandleEdge.Right -> ChevronDirection.Right
-    HandleEdge.Bottom -> ChevronDirection.Down
+/** The icon sits at the end of the handle away from its edge, clear of the screen's insets. */
+private fun ScreenEdge.iconAlignment(): Alignment = when (this) {
+    ScreenEdge.Left -> AbsoluteAlignment.CenterRight
+    ScreenEdge.Top -> Alignment.BottomCenter
+    ScreenEdge.Right -> AbsoluteAlignment.CenterLeft
+    ScreenEdge.Bottom -> Alignment.TopCenter
+}
+
+private fun ScreenEdge.chevronDirection() = when (this) {
+    ScreenEdge.Left -> ChevronDirection.Left
+    ScreenEdge.Top -> ChevronDirection.Up
+    ScreenEdge.Right -> ChevronDirection.Right
+    ScreenEdge.Bottom -> ChevronDirection.Down
 }
 
 @Composable
 private fun HandleBorder(
-    openEdge: HandleEdge,
+    openEdge: ScreenEdge,
     color: Color,
     morphProgress: Float,
 ) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val strokeWidth = 2.dp.toPx()
         val inset = strokeWidth / 2f
-        val right = size.width - inset
-        val bottom = size.height - inset
-        val radius = 8.dp.toPx().coerceAtMost(size.height / 2f)
+        val radius = 8.dp.toPx().coerceAtMost(size.minDimension / 2f)
 
         drawRoundRect(
             color = color.copy(alpha = color.alpha * (1f - morphProgress)),
@@ -374,41 +283,30 @@ private fun HandleBorder(
             cornerRadius = CornerRadius(radius, radius),
             style = Stroke(strokeWidth),
         )
-
-        val borderPath = Path().apply {
-            when (openEdge) {
-                HandleEdge.Left -> {
-                    moveTo(0f, inset)
-                    lineTo(right - radius, inset)
-                    quadraticTo(right, inset, right, inset + radius)
-                    lineTo(right, bottom - radius)
-                    quadraticTo(right, bottom, right - radius, bottom)
-                    lineTo(0f, bottom)
-                }
-
-                HandleEdge.Right -> {
-                    moveTo(right, inset)
-                    lineTo(inset + radius, inset)
-                    quadraticTo(inset, inset, inset, inset + radius)
-                    lineTo(inset, bottom - radius)
-                    quadraticTo(inset, bottom, inset + radius, bottom)
-                    lineTo(right, bottom)
-                }
-
-                HandleEdge.Bottom -> {
-                    moveTo(0f, bottom)
-                    lineTo(0f, inset + radius)
-                    quadraticTo(0f, inset, inset + radius, inset)
-                    lineTo(right - radius, inset)
-                    quadraticTo(right, inset, right, inset + radius)
-                    lineTo(right, bottom)
-                }
-            }
-        }
         drawPath(
-            path = borderPath,
+            path = outlineWithout(openEdge, Rect(inset, inset, size.width - inset, size.height - inset), radius),
             color = color.copy(alpha = color.alpha * morphProgress),
             style = Stroke(strokeWidth),
         )
+    }
+}
+
+/** The outline of [rect] with rounded corners, leaving out its side along [openEdge]. */
+private fun outlineWithout(openEdge: ScreenEdge, rect: Rect, radius: Float): Path {
+    val clockwiseCorners = listOf(rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft)
+    val clockwiseSides = listOf(ScreenEdge.Top, ScreenEdge.Right, ScreenEdge.Bottom, ScreenEdge.Left)
+    val open = clockwiseSides.indexOf(openEdge)
+    fun corner(i: Int) = clockwiseCorners[i.mod(4)]
+    fun Offset.towards(other: Offset) = this + (other - this) / (other - this).getDistance() * radius
+
+    return Path().apply {
+        corner(open + 1).let { moveTo(it.x, it.y) }
+        for (i in open + 2..open + 3) {
+            val start = corner(i).towards(corner(i - 1))
+            val end = corner(i).towards(corner(i + 1))
+            lineTo(start.x, start.y)
+            quadraticTo(corner(i).x, corner(i).y, end.x, end.y)
+        }
+        corner(open).let { lineTo(it.x, it.y) }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 
 internal enum class ChevronDirection {
     Left,
+    Up,
     Right,
     Down,
 }
@@ -37,12 +38,14 @@ internal fun DrawScope.drawChevron(
     val centeringOffset = size.minDimension * 0.175f
     val (translationX, translationY) = when (direction) {
         ChevronDirection.Left -> centeringOffset to 0f
+        ChevronDirection.Up -> 0f to centeringOffset
         ChevronDirection.Right -> -centeringOffset to 0f
         ChevronDirection.Down -> 0f to -centeringOffset
     }
 
     val (start, middle, end) = when (direction) {
         ChevronDirection.Left -> Triple(top, left, bottom)
+        ChevronDirection.Up -> Triple(left, top, right)
         ChevronDirection.Right -> Triple(top, right, bottom)
         ChevronDirection.Down -> Triple(left, bottom, right)
     }

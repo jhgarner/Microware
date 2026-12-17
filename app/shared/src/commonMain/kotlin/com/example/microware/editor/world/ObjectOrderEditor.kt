@@ -1,12 +1,12 @@
 package com.example.microware.editor.world
 
+import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,8 +28,6 @@ import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.ui.components.Grid
-import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.icons.drawLogicTags
 import com.example.microware.ui.layout.insets
 import kotlin.math.min
@@ -56,7 +54,9 @@ internal fun ObjectOrderEditor(
                 start = insets.leftDp(),
                 top = insets.topDp(),
                 end = insets.rightDp(),
-            ),
+                bottom = insets.bottomDp(),
+            )
+            .padding(toolbarClearance()),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -89,11 +89,6 @@ internal fun ObjectOrderEditor(
                 )
             }
         }
-        Spacer(
-            modifier = Modifier.height(
-                HandleSize + TrashGap + insets.bottomDp(),
-            ),
-        )
     }
 }
 

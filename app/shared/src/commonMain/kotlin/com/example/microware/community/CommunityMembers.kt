@@ -1,14 +1,15 @@
 package com.example.microware.community
 
+import com.example.microware.ui.components.Handle
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,16 +26,11 @@ import com.example.microware.LocalUser
 import com.example.microware.User
 import com.example.microware.getCommunityMembers
 import com.example.microware.removeMember
-import com.example.microware.ui.components.ButtonHandle
-import com.example.microware.ui.components.DrawerButtonState
 import com.example.microware.ui.components.Grid
-import com.example.microware.ui.components.HandlePresentation
 import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.HandleType
 import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
-import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.icons.drawUserIcon
 import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
@@ -68,7 +64,7 @@ internal fun CommunityMembers(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
-        Column(Modifier.fillMaxSize().insetPadding()) {
+        Column(Modifier.fillMaxSize().insetPadding().padding(toolbarClearance(HandleSize))) {
             LoadingContent(members, Modifier.weight(1f)) { loaded ->
                 Grid(
                     items = loaded.filterNot { it.user in removed },
@@ -89,13 +85,11 @@ internal fun CommunityMembers(
                     },
                 )
             }
-            Spacer(Modifier.height(HandleSize))
         }
 
-        OpenMemberHandle(dragController, onOpen)
-        if (owned) {
-            RemoveHandle(
-                dragController = dragController,
+        Toolbar(
+            state = rememberToolbarState(dragController),
+            trash = removeHandle<Member>(
                 removable = { !it.owner },
                 wouldRemove = { wouldRemove = it },
                 onRemove = { member ->
@@ -105,29 +99,8 @@ internal fun CommunityMembers(
                         if (status != HttpStatusCode.OK) removed -= member.user
                     }
                 },
-            )
-        }
+            ).takeIf { owned },
+            editor = Handle(onDrop = { onOpen(it.item) }),
+        )
     }
-}
-
-@Composable
-private fun BoxWithConstraintsScope.OpenMemberHandle(
-    dragController: DragController<Member>,
-    onOpen: (Member) -> Unit,
-) {
-    var isHovered by remember { mutableStateOf(false) }
-
-    ButtonHandle(
-        type = HandleType.Edit,
-        highlight = isHovered,
-        state = DrawerButtonState.Dragging.takeIf { dragController.offer != null },
-        modifier = Modifier.dropTarget(
-            dragController = dragController,
-            onGiven = { onOpen(it.item) },
-            onEnter = { isHovered = true },
-            onExit = { isHovered = false },
-            onEnd = { isHovered = false },
-        ),
-        presentation = HandlePresentation.FloatingAction,
-    )
 }

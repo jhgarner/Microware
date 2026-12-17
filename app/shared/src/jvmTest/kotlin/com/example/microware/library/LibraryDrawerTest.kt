@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -24,8 +25,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
-import com.example.microware.ui.components.DrawerHandleState
-import com.example.microware.ui.components.HandleEdge
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.ItemLook
 import com.example.microware.ui.gestures.DragController
@@ -51,18 +52,25 @@ class LibraryDrawerTest {
 
     private fun PersistentList<Obj>.tags() = map { it.tags.single().tag }
 
-    private fun openLibrary() = composeRule.setContent {
-        CompositionLocalProvider(LocalInsets provides Insets.new()) {
-            BoxWithConstraints(Modifier.size(360.dp, 640.dp)) {
-                val game = remember { DragController<Obj>() }
-                LibraryDrawer(
-                    state = DrawerHandleState.Expanded(HandleEdge.Right, game),
-                    gameDragTarget = game,
-                    setExpanded = {},
-                    library = Library(global, look, LocalShelf(local.value) { local.value = it }),
-                )
+    private fun openLibrary() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalInsets provides Insets.new()) {
+                BoxWithConstraints(Modifier.size(360.dp, 640.dp)) {
+                    val game = remember { DragController<Obj>() }
+                    val toolbar = rememberToolbarState(game)
+                    Toolbar(
+                        state = toolbar,
+                        library = libraryHandle(
+                            toolbar = toolbar,
+                            library = Library(global, look, LocalShelf(local.value) { local.value = it }),
+                            source = game,
+                        ),
+                    )
+                }
             }
         }
+        composeRule.onRoot().performTouchInput { click(Offset(340f, 612f)) }
+        composeRule.waitForIdle()
     }
 
     private fun toggleLock() {

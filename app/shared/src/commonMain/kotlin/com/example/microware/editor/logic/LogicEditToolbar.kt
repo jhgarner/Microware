@@ -4,34 +4,25 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import com.example.microware.editor.ExpandedSide
-import com.example.microware.editor.Toolbar
-import com.example.microware.editor.logic.ExpandedLogic.Editor
-import com.example.microware.game.events.LogicEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.microware.editor.EditorDrawer
 import com.example.microware.game.events.LogicsEvent
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.library.Library
-import com.example.microware.ui.components.HandleEdge
+import com.example.microware.library.libraryHandle
+import com.example.microware.ui.components.Handle
+import com.example.microware.ui.components.HandleSlot
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.trashHandle
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.util.byId
+import com.example.microware.util.ownOrCopy
 import com.example.microware.util.upserting
-
-private sealed interface ExpandedLogic {
-    fun edge(): ExpandedSide<LogicBuildHandler>
-
-    data object Trash : ExpandedLogic {
-        override fun edge() = ExpandedSide.Trash<LogicBuildHandler>()
-    }
-
-    data class Editor(val builder: LogicBuildHandler) : ExpandedLogic {
-        override fun edge() = ExpandedSide.Editor(builder)
-    }
-
-    data object Library : ExpandedLogic {
-        override fun edge() = ExpandedSide.Library<LogicBuildHandler>()
-    }
-}
 
 @Composable
 internal fun BoxWithConstraintsScope.LogicEditToolbar(
@@ -42,54 +33,37 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
     handler: (LogicsEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
 ) {
-    fun updateLogic(logic: Logic, logicEvent: LogicEvent, setExpanded: (ExpandedLogic) -> Unit) {
-        handler { logics ->
-            val newLogic = logicEvent.modifyLogic(logics.byId(logic.id) ?: logic)
-            setExpanded(Editor(LogicBuildHandler.Update(newLogic) {
-                updateLogic(
-                    newLogic,
-                    it,
-                    setExpanded
-                )
-            }))
-            logics.upserting(newLogic)
+    val toolbar = rememberToolbarState(dragController)
+    var editing by remember { mutableStateOf<Logic?>(null) }
+    fun edit(logic: Logic?) {
+        editing = logic
+        toolbar.open(HandleSlot.Middle)
+    }
+
+    val builder = when (val logic = editing) {
+        null -> LogicBuildHandler.New { trigger ->
+            val created = Logic(trigger)
+            handler { it.addingAt(0, created) }
+            editing = created
+        }
+
+        else -> LogicBuildHandler.Update(logic) { event ->
+            handler { logics ->
+                val changed = event.modifyLogic(logics.byId(logic.id) ?: logic)
+                editing = changed
+                logics.upserting(changed)
+            }
         }
     }
 
-    fun fromEdge(edge: HandleEdge?, setExpanded: (ExpandedLogic) -> Unit): ExpandedLogic? =
-        when (edge) {
-            null -> null
-            HandleEdge.Left -> ExpandedLogic.Trash
-            HandleEdge.Bottom -> Editor(LogicBuildHandler.New { trigger ->
-                val newLogic = Logic(trigger)
-                handler { it.addingAt(0, newLogic) }
-                setExpanded(Editor(LogicBuildHandler.Update(newLogic) {
-                    updateLogic(
-                        newLogic,
-                        it,
-                        setExpanded
-                    )
-                }))
-            })
-
-            HandleEdge.Right -> ExpandedLogic.Library
-        }
-
-
     Toolbar(
-        items = logics,
-        dragTarget = dragController,
-        dragSource = dragController,
-        willBeDeleted = { willBeDeleted.value = it },
-        library = library,
-        trashSourceId = LogicTrashDragSource,
-        fromEdge = ::fromEdge,
-        dropOnEditor = { logic, setExpanded ->
-            Editor(LogicBuildHandler.Update(logic) { updateLogic(logic, it, setExpanded) })
-        },
-        expandToEdge = { it.edge() },
-        handler = { action -> handler { logics -> action(logics) } },
-        garbagePanel = { _, garbage ->
+        state = toolbar,
+        trash = trashHandle(
+            source = dragController,
+            sourceId = LogicTrashDragSource,
+            onHover = { willBeDeleted.value = it },
+            onDelete = { logic -> handler { it.removeAll { each -> each.id == logic.id } } },
+        ) { _, garbage ->
             BoxWithConstraints {
                 LogicTable(
                     items = garbage,
@@ -98,11 +72,12 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
                 )
             }
         },
-        editorPanel = {
-            LogicBuilder(
-                usedTags = usedTags,
-                handler = it,
-            )
+        editor = Handle(
+            onTap = { edit(null) },
+            onDrop = { edit(logics.ownOrCopy(it.item)) },
+        ) {
+            EditorDrawer { LogicBuilder(usedTags = usedTags, handler = builder) }
         },
+        library = libraryHandle(toolbar, library, dragController),
     )
 }

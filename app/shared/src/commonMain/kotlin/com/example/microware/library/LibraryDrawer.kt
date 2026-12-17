@@ -2,12 +2,9 @@ package com.example.microware.library
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -16,21 +13,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.microware.platform.SystemBackHandler
-import com.example.microware.ui.components.DrawerHandleState
 import com.example.microware.ui.components.DrawerSubscreen
-import com.example.microware.ui.components.DrawerWithHandle
-import com.example.microware.ui.components.HandleEdge
-import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.HandleType
+import com.example.microware.ui.components.Handle
+import com.example.microware.ui.components.HandleSlot
 import com.example.microware.ui.components.SlidingIconSwitch
-import com.example.microware.ui.components.TrashGap
-import com.example.microware.ui.components.TrashHandle
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.ToolbarState
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.toolbarClearance
+import com.example.microware.ui.components.trashHandle
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.DragSource
-import com.example.microware.ui.gestures.DragTarget
+import com.example.microware.ui.gestures.Offer
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.ui.icons.drawCartridge
 import com.example.microware.ui.icons.drawGlobe
@@ -41,53 +37,54 @@ import com.example.microware.util.Identifiable
 private object LibraryTrashSource
 
 /**
- * The library drawer. While locked, its items are dragged out into the game. Unlocking it fills
- * the screen so its items can be rearranged between the shelves or thrown away.
+ * The library, which keeps whatever is dropped on it. Its drawer holds the shelves, whose items
+ * are dragged out through [source] into the game. Unlocking the drawer fills the screen so its
+ * items can be rearranged between the shelves or thrown away. Without a [source], the library
+ * only takes items in.
  */
 @Composable
-internal fun <T : Identifiable<T>> BoxWithConstraintsScope.LibraryDrawer(
-    state: DrawerHandleState<T, DragSource<T>>?,
-    gameDragTarget: DragTarget<T>,
-    setExpanded: (HandleEdge?) -> Unit,
+internal fun <T : Identifiable<T>> libraryHandle(
+    toolbar: ToolbarState<T>,
     library: Library<T>,
-) {
-    var locked by remember(state?.data != null) { mutableStateOf(true) }
+    source: DragSource<T>?,
+    keep: (Offer<T>) -> Unit = { library.save(it.item) },
+): Handle<T> {
+    var locked by remember(toolbar.open == HandleSlot.End) { mutableStateOf(true) }
     SystemBackHandler(enabled = !locked) { locked = true }
 
-    DrawerWithHandle(
-        handleType = HandleType.Library,
-        state = state,
-        setExpanded = setExpanded,
+    return Handle(
+        onDrop = keep,
         fullScreen = !locked,
-        contentPadding = 0.dp,
-    ) { gameDragSource ->
-        if (locked) {
-            ShelvesPanel(library.available, locked = true, onLockedChange = { locked = it }) { shelf ->
-                library.look.Grid(
-                    items = library.shelves[shelf],
-                    dragSource = gameDragSource,
-                    dragTarget = gameDragTarget,
-                    sourceId = shelf,
-                )
+        drawerPadding = 0.dp,
+        drawer = source?.let {
+            {
+                if (locked) {
+                    ShelvesPanel(library.available, locked = true, onLockedChange = { locked = it }) { shelf ->
+                        library.look.Grid(
+                            items = library.shelves[shelf],
+                            dragSource = source,
+                            dragTarget = toolbar.drag,
+                            sourceId = shelf,
+                        )
+                    }
+                } else {
+                    UnlockedLibrary(library, onLock = { locked = true })
+                }
             }
-        } else {
-            UnlockedLibrary(library, onLock = { locked = true })
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun <T : Identifiable<T>> UnlockedLibrary(library: Library<T>, onLock: () -> Unit) {
     val controller = remember { DragController<T>() }
-    val offer = controller.offer
-    var trashOpen by remember { mutableStateOf(false) }.apply { if (offer != null) value = false }
 
     DrawerSubscreen(Modifier.dragObserver(controller)) {
         ShelvesPanel(
             shelves = library.available,
             locked = false,
             onLockedChange = { if (it) onLock() },
-            bottomGap = HandleSize + TrashGap,
+            modifier = Modifier.padding(toolbarClearance()),
         ) { shelf ->
             library.look.Grid(
                 items = library.shelves[shelf],
@@ -98,23 +95,22 @@ private fun <T : Identifiable<T>> UnlockedLibrary(library: Library<T>, onLock: (
                 onDrop = { dropped, index -> library.update { placing(dropped.item, shelf, index) } },
             )
         }
-        offer?.let { library.look.Ghost(it, maxWidth) }
-        TrashHandle(
-            dragTarget = controller,
-            dragSource = controller,
-            trashSourceId = LibraryTrashSource,
-            activeEdge = HandleEdge.Left.takeIf { trashOpen },
-            setExpanded = { trashOpen = it == HandleEdge.Left },
-            willBeDeleted = {},
-            onDelete = { item -> library.update { removing(item.id) } },
-        ) { source, garbage ->
-            library.look.Grid(
-                items = garbage,
-                dragSource = source,
-                dragTarget = controller,
+        controller.offer?.let { library.look.Ghost(it, maxWidth) }
+        Toolbar(
+            state = rememberToolbarState(controller),
+            trash = trashHandle(
+                source = controller,
                 sourceId = LibraryTrashSource,
-            )
-        }
+                onDelete = { item -> library.update { removing(item.id) } },
+            ) { source, garbage ->
+                library.look.Grid(
+                    items = garbage,
+                    dragSource = source,
+                    dragTarget = controller,
+                    sourceId = LibraryTrashSource,
+                )
+            },
+        )
     }
 }
 
@@ -123,7 +119,7 @@ private fun ShelvesPanel(
     shelves: List<Shelf>,
     locked: Boolean,
     onLockedChange: (Boolean) -> Unit,
-    bottomGap: Dp = 0.dp,
+    modifier: Modifier = Modifier,
     shelf: @Composable (Shelf) -> Unit,
 ) {
     Column(
@@ -135,6 +131,7 @@ private fun ShelvesPanel(
                 end = insets.rightDp(),
                 bottom = insets.bottomDp(),
             )
+            .then(modifier)
             .padding(12.dp),
     ) {
         LockSwitch(locked, onLockedChange)
@@ -142,7 +139,6 @@ private fun ShelvesPanel(
             ShelfIcon(each)
             Box(Modifier.weight(1f).fillMaxWidth()) { shelf(each) }
         }
-        Spacer(Modifier.height(bottomGap))
     }
 }
 

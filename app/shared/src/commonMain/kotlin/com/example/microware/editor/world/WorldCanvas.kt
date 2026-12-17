@@ -1,10 +1,10 @@
 package com.example.microware.editor.world
 
+import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,8 +28,6 @@ import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
 import com.example.microware.game.model.WorldHeight
 import com.example.microware.game.model.WorldWidth
-import com.example.microware.ui.components.HandleSize
-import com.example.microware.ui.components.TrashGap
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.Offer
 import com.example.microware.ui.gestures.dropTarget
@@ -56,12 +54,14 @@ internal fun WorldEditorContent(
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val offer = state.dragController.offer
-    val toolbarHeight = HandleSize + TrashGap
 
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier
+            .padding(insets.asPadding())
+            .padding(toolbarClearance()),
+    ) {
         BoxWithConstraints(
             modifier = Modifier
-                .padding(start = insets.leftDp(), end = insets.rightDp())
                 .fillMaxWidth()
                 .weight(1f),
         ) {
@@ -134,6 +134,5 @@ internal fun WorldEditorContent(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(toolbarHeight + insets.bottomDp()))
     }
 }

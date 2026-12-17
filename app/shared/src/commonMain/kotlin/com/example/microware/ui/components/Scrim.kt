@@ -12,8 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 
 @Composable
-fun Scrim() {
-    val fraction = animateFloatAsState(if (LocalDrawerLayer.current.scrimOpen) 1f else 0f, tween(durationMillis = 180))
+fun Scrim(visible: Boolean) {
+    val fraction = animateFloatAsState(if (visible) 1f else 0f, tween(durationMillis = 180))
     val scrimAlpha = fraction.value * 0.32f
     if (scrimAlpha > 0f) {
         Box(
