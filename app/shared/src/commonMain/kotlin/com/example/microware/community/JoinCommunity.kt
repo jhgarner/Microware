@@ -27,6 +27,7 @@ import com.example.microware.Palette
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCreateCommunityIcon
 import com.example.microware.ui.icons.drawJoinCommunityIcon
+import com.example.microware.ui.layout.TowardToolbar
 import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
 import kotlinx.coroutines.delay
@@ -46,7 +47,7 @@ fun JoinCommunity(
 ) {
     val scope = rememberCoroutineScope()
     var invalid by remember { mutableStateOf(false) }
-    Column(
+    TowardToolbar(
         modifier = modifier.fillMaxSize().insetPadding(),
     ) {
         var submittedType by remember { mutableStateOf<SubmittedType?>(null) }
@@ -70,7 +71,7 @@ fun JoinCommunity(
         )
         var emojiInput by remember { mutableStateOf("") }
         Column(
-            modifier = Modifier.weight(.5f),
+            modifier = Modifier.weight(.5f).fillBreadth(),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

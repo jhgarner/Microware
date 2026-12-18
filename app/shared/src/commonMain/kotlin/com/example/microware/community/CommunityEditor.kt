@@ -1,20 +1,15 @@
 package com.example.microware.community
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.example.microware.LocalUser
 import com.example.microware.core.AvatarHeight
@@ -28,9 +23,11 @@ import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawQrCode
 import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawUserIcon
+import com.example.microware.ui.layout.StackScope
+import com.example.microware.ui.layout.TowardToolbar
+import com.example.microware.ui.layout.insets
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
-import com.example.microware.util.insetPadding
 
 internal data class CommunityDraft(
     val serverId: Long?,
@@ -89,59 +86,11 @@ internal fun CommunityEditor(
     onOpenExperience: (ExperienceDraft) -> Unit,
     onOpenMember: (communityId: Long, Member) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().insetPadding().height(72.dp),
-        ) {
-            IconButton(
-                modifier = Modifier.size(64.dp),
-                selected = tab == CommunityTab.Share,
-                onClick = { onTabChange(CommunityTab.Share) },
-            ) { drawQrCode() }
-            IconButton(
-                description = "Community experiences",
-                modifier = Modifier.size(64.dp),
-                selected = tab == CommunityTab.Experiences,
-                onClick = { onTabChange(CommunityTab.Experiences) },
-            ) { drawPlayIcon() }
-            if (draft.serverId != null) {
-                val currentUser = LocalUser.current
-                IconButton(
-                    description = "Community members",
-                    modifier = Modifier.size(64.dp),
-                    selected = tab == CommunityTab.Members,
-                    onClick = { onTabChange(CommunityTab.Members) },
-                ) { drawUserIcon(currentUser) }
-            }
-            for (artwork in CommunityArtwork.entries) {
-                ArtworkButton(
-                    description = "Community ${artwork.name.lowercase()}",
-                    sprite = draft.sprite(artwork),
-                    selected = tab == CommunityTab.Artwork(artwork),
-                    onClick = { onTabChange(CommunityTab.Artwork(artwork)) },
-                )
-            }
-        }
-
+    WithCommunityHeader(
+        header = { CommunityTabs(draft, tab, onTabChange) },
+    ) {
         when (tab) {
-            CommunityTab.Share -> Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Top,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DurableIdQrCode(
-                    durableId = draft.code,
-                    modifier = Modifier.aspectRatio(1f).fillMaxWidth().padding(12.dp),
-                )
-                SelectionContainer {
-                    BasicText(
-                        durableIdToEmojis(draft.code),
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(),
-                        modifier = Modifier.padding(24.dp),
-                    )
-                }
-            }
+            CommunityTab.Share -> CommunityCode(draft.code)
 
             is CommunityTab.Artwork -> ArtworkCanvas(
                 sprite = draft.sprite(tab.style),
@@ -150,7 +99,6 @@ internal fun CommunityEditor(
                     edit = { edited -> onChange(draft.withArtwork(tab.style, edited)) },
                     save = { onSave(draft) },
                 ).takeIf { draft.owned },
-                modifier = Modifier.weight(1f),
             )
 
             CommunityTab.Experiences -> draft.serverId?.let { communityId ->
@@ -164,6 +112,74 @@ internal fun CommunityEditor(
     }
 }
 
+@Composable
+private fun StackScope.CommunityTabs(
+    draft: CommunityDraft,
+    tab: CommunityTab,
+    onTabChange: (CommunityTab) -> Unit,
+) {
+    CommunityTabButton(
+        description = "Community code",
+        selected = tab == CommunityTab.Share,
+        onClick = { onTabChange(CommunityTab.Share) },
+    ) { drawQrCode() }
+    CommunityTabButton(
+        description = "Community experiences",
+        selected = tab == CommunityTab.Experiences,
+        onClick = { onTabChange(CommunityTab.Experiences) },
+    ) { drawPlayIcon() }
+    if (draft.serverId != null) {
+        val currentUser = LocalUser.current
+        CommunityTabButton(
+            description = "Community members",
+            selected = tab == CommunityTab.Members,
+            onClick = { onTabChange(CommunityTab.Members) },
+        ) { drawUserIcon(currentUser) }
+    }
+    for (artwork in CommunityArtwork.entries) {
+        CommunityTabButton(
+            description = "Community ${artwork.name.lowercase()}",
+            selected = tab == CommunityTab.Artwork(artwork),
+            onClick = { onTabChange(CommunityTab.Artwork(artwork)) },
+        ) { drawFitted(draft.sprite(artwork)) }
+    }
+}
+
+/** A tab that shrinks when there isn't room for every tab beside the page. */
+@Composable
+private fun StackScope.CommunityTabButton(
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: DrawScope.() -> Unit,
+) {
+    IconButton(
+        description = description,
+        modifier = Modifier.weight(1f, fill = false).size(64.dp),
+        selected = selected,
+        onClick = onClick,
+    ) { icon() }
+}
+
+/** The community's code as a QR code, with the emoji that spell it out beside it. */
+@Composable
+private fun CommunityCode(code: DurableId) {
+    TowardToolbar(Modifier.fillMaxSize().padding(insets.asPadding())) {
+        DurableIdQrCode(
+            durableId = code,
+            modifier = Modifier.aspectRatio(1f).padding(12.dp),
+        )
+        SelectionContainer {
+            BasicText(
+                durableIdToEmojis(code),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(),
+                modifier = Modifier.padding(24.dp),
+            )
+        }
+    }
+}
+
 private fun CommunityDraft.sprite(artwork: CommunityArtwork) = when (artwork) {
     CommunityArtwork.Avatar -> avatar.sprite
     CommunityArtwork.Banner -> banner.sprite
@@ -172,21 +188,4 @@ private fun CommunityDraft.sprite(artwork: CommunityArtwork) = when (artwork) {
 private fun CommunityDraft.withArtwork(artwork: CommunityArtwork, sprite: Sprite) = when (artwork) {
     CommunityArtwork.Avatar -> copy(avatar = Avatar(sprite))
     CommunityArtwork.Banner -> copy(banner = Banner(sprite))
-}
-
-@Composable
-private fun ArtworkButton(
-    description: String,
-    sprite: Sprite,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        description = description,
-        modifier = Modifier.size(64.dp),
-        selected = selected,
-        onClick = onClick,
-    ) {
-        drawFitted(sprite)
-    }
 }

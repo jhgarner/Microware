@@ -1,9 +1,6 @@
 package com.example.microware.editor.sprite.selection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +11,9 @@ import com.example.microware.Palette
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.SpriteBounds
 import com.example.microware.ui.components.IconButton
+import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.StackScope
+import com.example.microware.ui.layout.TowardToolbar
 
 private class SelectionTransform(
     val description: String,
@@ -38,12 +38,12 @@ private val transforms = listOf(
 )
 
 @Composable
-internal fun SelectionOptions(
+internal fun StackScope.SelectionOptions(
     selection: FloatingSelection?,
     onDeselect: () -> Unit,
     onChange: (FloatingSelection) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth()) {
+    AlongToolbar(Modifier.fillBreadth()) {
         SelectionButton(
             description = "Deselect",
             onClick = onDeselect.takeIf { selection != null },
@@ -58,15 +58,16 @@ internal fun SelectionOptions(
     }
 }
 
+/** A button that shrinks when there isn't room for every option. */
 @Composable
-private fun SelectionButton(
+private fun StackScope.SelectionButton(
     description: String,
     onClick: (() -> Unit)?,
     icon: DrawScope.(Float) -> Unit,
 ) {
     IconButton(
         description = description,
-        modifier = Modifier.size(56.dp),
+        modifier = Modifier.weight(1f, fill = false).size(56.dp),
         enabled = onClick != null,
         onClick = { onClick?.invoke() },
         icon = icon,
@@ -77,7 +78,7 @@ private fun SelectionButton(
 @Composable
 fun SelectionOptionsPreview() {
     val selection = FloatingSelection.lift(Sprite.solid(4, 4, Palette.Navy), SpriteBounds(0, 0, 2, 2))
-    Column(Modifier.background(Palette.OffWhite.color)) {
+    TowardToolbar(Modifier.background(Palette.OffWhite.color)) {
         SelectionOptions(selection = null, onDeselect = {}, onChange = {})
         SelectionOptions(selection = selection, onDeselect = {}, onChange = {})
     }

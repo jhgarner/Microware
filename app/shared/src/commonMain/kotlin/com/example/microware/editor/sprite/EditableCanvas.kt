@@ -8,10 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -47,6 +44,7 @@ import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
 import com.example.microware.ui.gestures.racing
 import com.example.microware.ui.gestures.sequence
+import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.WithControls
 import com.example.microware.ui.layout.insets
 import kotlin.math.abs
@@ -150,11 +148,7 @@ fun EditableCanvas(
     }
 
     WithControls(
-        modifier = modifier.fillMaxSize().padding(
-            start = insets.leftDp(),
-            end = insets.rightDp(),
-            bottom = insets.bottomDp(),
-        ),
+        modifier = modifier.fillMaxSize().padding(insets.asPadding()),
         main = {
             if (selectedTool == SpriteEditorTool.Position) {
                 positionEditor()
@@ -176,10 +170,7 @@ fun EditableCanvas(
         },
     ) {
         when (selectedTool) {
-            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> AlongToolbar(Modifier.fillBreadth()) {
                 if (selectedTool == SpriteEditorTool.Pen) {
                     BrushOptions(brush) { brush = it }
                 }
@@ -224,10 +215,7 @@ fun EditableCanvas(
             },
             tools = tools,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        AlongToolbar(Modifier.fillBreadth()) {
             SpriteHistoryControls(
                 canUndo = history.canUndo,
                 canRedo = history.canRedo,

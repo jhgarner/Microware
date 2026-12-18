@@ -3,12 +3,9 @@ package com.example.microware.editor.sprite
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +29,9 @@ import com.example.microware.game.sprite.scaled
 import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
 import com.example.microware.ui.icons.resizeIcon
+import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.StackScope
+import com.example.microware.ui.layout.scrollAlongToolbar
 
 enum class SpriteEditorTool {
     Pen,
@@ -44,12 +44,12 @@ enum class SpriteEditorTool {
 private const val TransparentTileSizeDp = 16
 
 @Composable
-fun SpriteToolPicker(
+fun StackScope.SpriteToolPicker(
     selectedTool: SpriteEditorTool,
     onSelectTool: (SpriteEditorTool) -> Unit,
     tools: List<SpriteEditorTool> = SpriteEditorTool.entries,
 ) {
-    Row(modifier = Modifier.fillMaxWidth()) {
+    AlongToolbar(Modifier.fillBreadth()) {
         for (tool in tools) {
             ToolButton(
                 description = when (tool) {
@@ -141,8 +141,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBucketToolIcon(
     )
 }
 
+/** A tool that shrinks when there isn't room for every tool. */
 @Composable
-private fun ToolButton(
+private fun StackScope.ToolButton(
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -151,6 +152,7 @@ private fun ToolButton(
     Button(
         onClick = onClick,
         modifier = Modifier
+            .weight(1f, fill = false)
             .padding(4.dp)
             .size(48.dp)
             .semantics { contentDescription = description },
@@ -172,8 +174,7 @@ fun SpriteColorPicker(
     onSelectColor: (Palette) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrollState = rememberScrollState()
-    Row(modifier = modifier.horizontalScroll(scrollState)) {
+    AlongToolbar(modifier.scrollAlongToolbar(rememberScrollState())) {
         for (color in Palette.entries) {
             ColorPickerButton(color, selectedColor == color) {
                 onSelectColor(color)
@@ -213,12 +214,12 @@ private fun ColorPickerButton(
 }
 
 @Composable
-fun ResizeOptions(
+fun StackScope.ResizeOptions(
     canReset: Boolean,
     onReset: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth()) {
+    AlongToolbar(Modifier.fillBreadth()) {
         Button(
             onClick = onReset,
             enabled = canReset,

@@ -7,9 +7,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -53,10 +50,8 @@ internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boole
         load = { getMemberGames(communityId, member.user) },
         remove = if (canRemoveGames) { gameId -> removeCommunityGame(communityId, gameId) } else null,
     ) {
-        Row(Modifier.fillMaxWidth().height(72.dp)) {
-            CopyableUserIcon(member.user, Modifier.size(64.dp))
-            OwnerCheckbox(communityId, member, editable = ownedCommunity)
-        }
+        CopyableUserIcon(member.user, Modifier.size(64.dp))
+        OwnerCheckbox(communityId, member, editable = ownedCommunity)
     }
 }
 

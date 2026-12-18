@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -41,6 +39,9 @@ import com.example.microware.ui.gestures.Offer
 import com.example.microware.ui.gestures.dragSource
 import com.example.microware.ui.gestures.dropTarget
 import com.example.microware.ui.gestures.followPointer
+import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.WithControls
+import com.example.microware.ui.layout.besideControls
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
 import com.example.microware.util.runMaybe
@@ -79,10 +80,12 @@ fun <T : Identifiable<T>> Grid(
     var nextButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val columns = ((maxWidth + 8.dp) / (itemSize.width + 24.dp))
+        val room = DpSize(maxWidth, maxHeight).besideControls(GridNavigationHeight)
+        val cellSize = itemSize.shrunkToFit(DpSize(room.width - 16.dp, room.height - 16.dp))
+        val columns = ((room.width + 8.dp) / (cellSize.width + 24.dp))
             .toInt()
             .coerceAtLeast(1)
-        val rows = ((maxHeight - GridNavigationHeight) / (itemSize.height + 16.dp))
+        val rows = (room.height / (cellSize.height + 16.dp))
             .toInt()
             .coerceAtLeast(1)
         val pageCapacity = columns * rows
@@ -167,81 +170,83 @@ fun <T : Identifiable<T>> Grid(
             onMove(draggedItem.id, targetIndex)
         }
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .dropTarget(
-                        dragController = dragTarget,
-                        to = gridDropTarget,
-                        onGiven = { newOffer ->
-                            if (!newOffer.originatesFromGrid(sourceId)) {
-                                onDrop(newOffer, pageStart + (gap ?: visibleItems.size))
+        WithControls(
+            modifier = Modifier.fillMaxSize(),
+            main = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .dropTarget(
+                            dragController = dragTarget,
+                            to = gridDropTarget,
+                            onGiven = { newOffer ->
+                                if (!newOffer.originatesFromGrid(sourceId)) {
+                                    onDrop(newOffer, pageStart + (gap ?: visibleItems.size))
+                                }
+                            },
+                        )
+                        .onGloballyPositioned { gridBounds = it },
+                ) {
+                    val occupiedCells = slots.withIndex().mapNotNull { (cell, slot) -> slot?.let { cell to it.value } }
+                    for ((cell, item) in occupiedCells) {
+                        key(item.id) {
+                            cellOffsets[cell]?.let { offset ->
+                                val animatedOffset = animateIntOffsetAsState(
+                                    offset.round(),
+                                    animationSpec = tween(durationMillis = 180),
+                                )
+                                GridItem(
+                                    item = item,
+                                    offer = offer,
+                                    sourceId = sourceId,
+                                    modifier = Modifier.size(cellSize)
+                                        .offset { animatedOffset.value },
+                                    preview = preview,
+                                )
                             }
-                        },
-                    )
-                    .onGloballyPositioned { gridBounds = it },
-            ) {
-                val occupiedCells = slots.withIndex().mapNotNull { (cell, slot) -> slot?.let { cell to it.value } }
-                for ((cell, item) in occupiedCells) {
-                    key(item.id) {
-                        cellOffsets[cell]?.let { offset ->
-                            val animatedOffset = animateIntOffsetAsState(
-                                offset.round(),
-                                animationSpec = tween(durationMillis = 180),
-                            )
-                            GridItem(
-                                item = item,
-                                offer = offer,
-                                sourceId = sourceId,
-                                modifier = Modifier.size(itemSize)
-                                    .offset { animatedOffset.value },
-                                preview = preview,
-                            )
                         }
                     }
-                }
 
-                Column {
-                    List(pageCapacity) { cell -> cell to slots.getOrNull(cell) }
-                        .chunked(columns)
-                        .forEach { row ->
-                            Row(
-                                modifier = Modifier.height(itemSize.height + 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                row.forEach { (cell, slot) ->
-                                    Box(
-                                        modifier = Modifier.padding(8.dp)
-                                            .size(itemSize)
-                                            .onGloballyPositioned { layout ->
-                                                cellBounds[cell] = layout.boundsInWindow()
-                                                gridBounds?.let { root ->
-                                                    cellOffsets[cell] = root.windowToLocal(layout.positionInWindow())
+                    Column {
+                        List(pageCapacity) { cell -> cell to slots.getOrNull(cell) }
+                            .chunked(columns)
+                            .forEach { row ->
+                                Row(
+                                    modifier = Modifier.height(cellSize.height + 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    row.forEach { (cell, slot) ->
+                                        Box(
+                                            modifier = Modifier.padding(8.dp)
+                                                .size(cellSize)
+                                                .onGloballyPositioned { layout ->
+                                                    cellBounds[cell] = layout.boundsInWindow()
+                                                    gridBounds?.let { root ->
+                                                        cellOffsets[cell] = root.windowToLocal(layout.positionInWindow())
+                                                    }
                                                 }
-                                            }
-                                            .then(if (cell == dropCell) Modifier.dropCellOutline() else Modifier)
-                                            .runMaybe(slot) { (index, item) ->
-                                                this.dragSource(dragSource, GridDragSource(sourceId, pageStart + index), item)
-                                                    .suggestDrag()
-                                            },
-                                    )
+                                                .then(if (cell == dropCell) Modifier.dropCellOutline() else Modifier)
+                                                .runMaybe(slot) { (index, item) ->
+                                                    this.dragSource(dragSource, GridDragSource(sourceId, pageStart + index), item)
+                                                        .suggestDrag()
+                                                },
+                                        )
+                                    }
                                 }
                             }
+                    }
+
+                    EmptyDesert(visible = items.isEmpty())
+
+                    if (offer != null && showsGhost) {
+                        GridCell(Modifier.followPointer(offer).size(cellSize).alpha(ghostAlpha)) {
+                            preview(offer.item)
                         }
-                }
-
-                EmptyDesert(visible = items.isEmpty())
-
-                if (offer != null && showsGhost) {
-                    GridCell(Modifier.followPointer(offer).size(itemSize).alpha(ghostAlpha)) {
-                        preview(offer.item)
                     }
                 }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth().height(GridNavigationHeight)) {
+            },
+        ) {
+            AlongToolbar(Modifier.fillBreadth()) {
                 GridNavigationButton(
                     direction = GridPageDirection.Previous,
                     enabled = canGoToPreviousPage,
@@ -252,7 +257,7 @@ fun <T : Identifiable<T>> Grid(
                     },
                     onClick = { currentPage = page - 1 },
                     modifier = Modifier.weight(1f)
-                        .fillMaxHeight()
+                        .breadth(GridNavigationHeight)
                         .onGloballyPositioned { previousButtonBounds = it.boundsInWindow() },
                 )
                 GridNavigationButton(
@@ -265,7 +270,7 @@ fun <T : Identifiable<T>> Grid(
                     },
                     onClick = { currentPage = page + 1 },
                     modifier = Modifier.weight(1f)
-                        .fillMaxHeight()
+                        .breadth(GridNavigationHeight)
                         .onGloballyPositioned { nextButtonBounds = it.boundsInWindow() },
                 )
             }
@@ -286,6 +291,10 @@ private fun <T : Identifiable<T>> GridItem(
     } == true
     GridCell(modifier.alpha(if (isDraggedItem) 0f else 1f)) { preview(item) }
 }
+
+/** This size, scaled down to fit within [room] if it doesn't already. */
+private fun DpSize.shrunkToFit(room: DpSize): DpSize =
+    this * minOf(1f, room.width / width, room.height / height)
 
 private fun nearestGridSlot(
     slotBounds: List<Rect>,

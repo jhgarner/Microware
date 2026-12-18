@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,43 +18,52 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.game.runtime.GameResult
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawWinIcon
+import com.example.microware.ui.layout.AlongToolbar
 
+/** The score, lives, round and speed of a run, with a pause button, running along the toolbar. */
 @Composable
-internal fun PlayHud(session: PlaySession) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun PlayHud(session: PlaySession, modifier: Modifier = Modifier) {
+    AlongToolbar(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(28.dp)) { drawWinIcon() }
             PlayNumber(
                 session.score,
                 Modifier.size(40.dp).testTag("play-score"),
                 "Score ${session.score}",
             )
-            Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Lives(session)
-            Spacer(Modifier.weight(1f))
-            IconButton(
-                description = "Pause run",
-                modifier = Modifier.size(52.dp),
-                enabled = session.phase !is PlayPhase.Paused && session.phase != PlayPhase.GameOver,
-                onClick = session::pause,
-            ) { drawPauseIcon() }
+            RoundAndSpeed(session)
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PlayNumber(
-                session.round,
-                Modifier.size(28.dp).testTag("play-round"),
-                "Round ${session.round}",
-            )
-            Canvas(
-                Modifier.size(28.dp).testTag("play-speed").semantics {
-                    contentDescription = "Speed ${session.speed}"
-                    stateDescription = session.speed.toString()
-                },
-            ) { drawSpeedIcon(arrowCount = session.speedTier + 1) }
-        }
+        Spacer(Modifier.weight(1f))
+        IconButton(
+            description = "Pause run",
+            modifier = Modifier.size(52.dp),
+            enabled = session.phase !is PlayPhase.Paused && session.phase != PlayPhase.GameOver,
+            onClick = session::pause,
+        ) { drawPauseIcon() }
+    }
+}
+
+@Composable
+private fun RoundAndSpeed(session: PlaySession) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PlayNumber(
+            session.round,
+            Modifier.size(28.dp).testTag("play-round"),
+            "Round ${session.round}",
+        )
+        Canvas(
+            Modifier.size(28.dp).testTag("play-speed").semantics {
+                contentDescription = "Speed ${session.speed}"
+                stateDescription = session.speed.toString()
+            },
+        ) { drawSpeedIcon(arrowCount = session.speedTier + 1) }
     }
 }
 

@@ -41,6 +41,7 @@ import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawTapIcon
 import com.example.microware.ui.icons.drawWinIcon
+import com.example.microware.ui.layout.TowardToolbar
 import com.example.microware.ui.layout.insets
 
 @Composable
@@ -71,7 +72,7 @@ internal fun PlayScreen(
         }
     }
 
-    Column(
+    TowardToolbar(
         modifier = Modifier
             .fillMaxSize()
             .padding(
@@ -83,8 +84,8 @@ internal fun PlayScreen(
             .testTag("play-phase")
             .semantics { stateDescription = phase.description },
     ) {
-        PlayHud(session)
-        Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+        PlayHud(session, Modifier.fillBreadth())
+        Box(Modifier.weight(1f).fillBreadth(), contentAlignment = Alignment.Center) {
             when (shownPhase) {
                 is PlayPhase.Playing -> shownPhase.player.PlayGame(
                     active = phase is PlayPhase.Playing,

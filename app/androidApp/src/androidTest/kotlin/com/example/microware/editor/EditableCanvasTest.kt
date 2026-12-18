@@ -38,7 +38,10 @@ class EditableCanvasTest {
                     EditableCanvas(
                         sprite = sprite.value,
                         commit = { sprite.value = it },
-                        resize = { resized, _ -> sprite.value = resized },
+                        resize = { resized, offset ->
+                            sprite.value = resized
+                            offset
+                        },
                         positionEditor = {},
                         trailingControls = { LogicTagPicker(selectedTags = setOf(), onToggleTag = {}) },
                     )
@@ -97,7 +100,10 @@ class EditableCanvasTest {
                     EditableCanvas(
                         sprite = sprite.value,
                         commit = { sprite.value = it },
-                        resize = { resized, _ -> sprite.value = resized },
+                        resize = { resized, offset ->
+                            sprite.value = resized
+                            offset
+                        },
                         positionEditor = {},
                     )
                 }

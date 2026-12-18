@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +49,8 @@ import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawPublishIcon
 import com.example.microware.ui.icons.drawWorldIcon
 import com.example.microware.ui.layout.AlongToolbar
-import com.example.microware.ui.layout.LocalInsets
-import com.example.microware.ui.layout.LocalToolbarSide
 import com.example.microware.ui.layout.StackScope
-import com.example.microware.ui.layout.TowardToolbar
-import com.example.microware.ui.layout.insets
+import com.example.microware.ui.layout.WithHeader
 
 private enum class GameEditorPage { World, Objects, Logic, Play, Publish }
 
@@ -121,53 +116,52 @@ fun BoxWithConstraintsScope.GameEditor(
     Box(
         modifier = activeDragController?.let { Modifier.dragObserver(it) } ?: Modifier,
     ) {
-        TowardToolbar(Modifier.fillMaxSize()) {
-            EditorTabs(
-                page = page,
-                canPublish = publish != null,
-                backDescription = if (page == GameEditorPage.Logic && logicPage is LogicEditorPage.Editing) {
-                    "Back to logic list"
-                } else {
-                    "Back from game editor"
-                },
-                onBack = onBack1,
-                onPageChange = onPageChange1,
-                modifier = Modifier.fillBreadth(),
-            )
-            Box(Modifier.weight(1f)) {
-                val toolbarSide = LocalToolbarSide.current
-                CompositionLocalProvider(LocalInsets provides insets.except(toolbarSide.opposite)) {
-                    BoxWithConstraints {
-                        PagerAlongToolbar(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxSize(),
-                            userScrollEnabled = false,
-                        ) { pageIndex ->
-                            when (GameEditorPage.entries[pageIndex]) {
-                                GameEditorPage.World -> WorldEditorContent(
-                                    world = game.world,
-                                    handler = handler,
-                                    state = worldEditorState,
-                                )
+        WithHeader(
+            modifier = Modifier.fillMaxSize(),
+            headerModifier = Modifier.background(Palette.OffWhite.color),
+            header = {
+                EditorTabs(
+                    page = page,
+                    canPublish = publish != null,
+                    backDescription = if (page == GameEditorPage.Logic && logicPage is LogicEditorPage.Editing) {
+                        "Back to logic list"
+                    } else {
+                        "Back from game editor"
+                    },
+                    onBack = onBack1,
+                    onPageChange = onPageChange1,
+                )
+            },
+        ) {
+            BoxWithConstraints {
+                PagerAlongToolbar(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = false,
+                ) { pageIndex ->
+                    when (GameEditorPage.entries[pageIndex]) {
+                        GameEditorPage.World -> WorldEditorContent(
+                            world = game.world,
+                            handler = handler,
+                            state = worldEditorState,
+                        )
 
-                                GameEditorPage.Objects -> ObjectOrderEditor(
-                                    world = game.world,
-                                    handler = handler,
-                                    state = worldEditorState,
-                                )
+                        GameEditorPage.Objects -> ObjectOrderEditor(
+                            world = game.world,
+                            handler = handler,
+                            state = worldEditorState,
+                        )
 
-                                GameEditorPage.Logic -> LogicEditorContent(
-                                    logics = game.logics,
-                                    handler = handler,
-                                    state = logicEditorState,
-                                    page = logicPage,
-                                    onPageChange = { logicPage = it },
-                                )
+                        GameEditorPage.Logic -> LogicEditorContent(
+                            logics = game.logics,
+                            handler = handler,
+                            state = logicEditorState,
+                            page = logicPage,
+                            onPageChange = { logicPage = it },
+                        )
 
-                                GameEditorPage.Play -> player.PlayGame(active = page == GameEditorPage.Play)
-                                GameEditorPage.Publish -> publish?.invoke(game)
-                            }
-                        }
+                        GameEditorPage.Play -> player.PlayGame(active = page == GameEditorPage.Play)
+                        GameEditorPage.Publish -> publish?.invoke(game)
                     }
                 }
             }
@@ -211,19 +205,14 @@ fun BoxWithConstraintsScope.GameEditor(
     }
 }
 
-/** The back button and a tab for each page, on the side of the screen across from the toolbar. */
+/** The back button and a tab for each page. */
 @Composable
-private fun EditorTabs(
+private fun StackScope.EditorTabs(
     page: GameEditorPage,
     canPublish: Boolean,
     backDescription: String,
     onBack: () -> Unit,
     onPageChange: (GameEditorPage) -> Unit,
-    modifier: Modifier = Modifier,
-) = AlongToolbar(
-    modifier = modifier
-        .background(Palette.OffWhite.color)
-        .padding(insets.except(LocalToolbarSide.current.own).asPadding()),
 ) {
     IconButton(
         description = backDescription,

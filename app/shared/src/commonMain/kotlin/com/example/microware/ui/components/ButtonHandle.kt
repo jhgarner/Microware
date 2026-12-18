@@ -2,20 +2,21 @@ package com.example.microware.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,8 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -126,12 +129,12 @@ fun BoxWithConstraintsScope.ButtonHandle(
         },
     )
 
+    val hidden = frame.toScreen(frame.hiddenAtEdge(slot, out))
+
     val layer = LocalDrawerLayer.current
-    val rect = layer.rectProgression.getOrPut(slot) {
-        Animatable(frame.toScreen(frame.hiddenAtEdge(slot, out)), Rect.VectorConverter)
-    }
-    LaunchedEffect(target) {
-        rect.animateTo(target, tween(durationMillis = HandleMorphDurationMillis))
+    var origin by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(target, origin) {
+        origin?.let { layer.move(slot, from = hidden.translate(it), target = target.translate(it)) }
     }
     val morphProgress = layer.morphProgression.getOrPut(slot) { Animatable(0f) }
     LaunchedEffect(floating) {
@@ -141,7 +144,29 @@ fun BoxWithConstraintsScope.ButtonHandle(
         )
     }
 
-    val size = rect.value.size
+    Box(
+        modifier = Modifier
+            .zIndex(DrawerHandleZIndex)
+            .align(AbsoluteAlignment.TopLeft)
+            .onPlaced { origin = layer.originOf(it) }
+            .placedWithin(layer, slot),
+    ) {
+        layer.rectOf(slot)?.let { rect ->
+            HandleBody(type, state, highlight, edge, rect.size, morphProgress.value, modifier)
+        }
+    }
+}
+
+@Composable
+private fun HandleBody(
+    type: HandleType,
+    state: HandleState,
+    highlight: Boolean,
+    edge: ScreenEdge,
+    size: Size,
+    morphProgress: Float,
+    modifier: Modifier,
+) {
     val sizeDp = with(LocalDensity.current) { size.toDpSize() }
     val cornerRadius = 8.dp.toPx()
     val morph = remember(edge, size, cornerRadius) {
@@ -150,7 +175,7 @@ fun BoxWithConstraintsScope.ButtonHandle(
             end = handlePolygon(size, cornerRadius, openEdge = edge),
         )
     }
-    val shape = MorphHandleShape(morph, morphProgress.value)
+    val shape = MorphHandleShape(morph, morphProgress)
     val onClick = when (state) {
         is HandleState.Resting -> state.onTap
         is HandleState.Open -> state.onClose
@@ -160,9 +185,6 @@ fun BoxWithConstraintsScope.ButtonHandle(
 
     Box(
         modifier = Modifier
-            .zIndex(DrawerHandleZIndex)
-            .align(AbsoluteAlignment.TopLeft)
-            .absoluteOffset { rect.value.topLeft.round() }
             .size(sizeDp)
             .then(modifier)
             .shadow(OverlayShadowElevation, shape)
@@ -172,7 +194,7 @@ fun BoxWithConstraintsScope.ButtonHandle(
         HandleBorder(
             openEdge = edge,
             color = foreground.color,
-            morphProgress = morphProgress.value,
+            morphProgress = morphProgress,
         )
         Box(modifier = Modifier.size(HandleSize).align(edge.iconAlignment())) {
             Crossfade(
@@ -187,6 +209,18 @@ fun BoxWithConstraintsScope.ButtonHandle(
                 }
             }
         }
+    }
+}
+
+/**
+ * Places the handle in [slot] where [layer] has it, wherever the box holding this handle sits in
+ * the layer. Reading the box's position while placing keeps the handle in step with it.
+ */
+private fun Modifier.placedWithin(layer: DrawerLayer, slot: HandleSlot) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        val origin = coordinates?.let(layer::originOf) ?: Offset.Zero
+        layer.rectOf(slot)?.let { placeable.place((it.topLeft - origin).round()) }
     }
 }
 

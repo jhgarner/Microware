@@ -1,6 +1,5 @@
 package com.example.microware.editor.sprite
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,6 +14,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.ui.components.IconButton
+import com.example.microware.ui.layout.AlongToolbar
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -25,7 +25,7 @@ internal fun SpriteHistoryControls(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
-    Row {
+    AlongToolbar {
         IconButton(
             description = "Undo",
             modifier = Modifier.size(56.dp),

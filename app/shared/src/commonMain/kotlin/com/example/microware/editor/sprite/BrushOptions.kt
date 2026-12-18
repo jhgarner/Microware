@@ -24,13 +24,14 @@ import com.example.microware.ui.components.IconPopupButton
 import com.example.microware.ui.components.IntegerSliderControl
 import com.example.microware.ui.components.IntegerSliderDimension
 import com.example.microware.ui.components.SlidingIconSwitch
+import com.example.microware.ui.layout.AlongToolbar
 import kotlin.math.floor
 
 private const val MaxBrushSize = 16
 
 @Composable
 internal fun BrushOptions(brush: PixelBrush, onBrushChange: (PixelBrush) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    AlongToolbar {
         SlidingIconSwitch(
             checked = brush.shape == BrushShape.Square,
             onCheckedChange = {

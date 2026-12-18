@@ -9,7 +9,6 @@ import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +29,7 @@ import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
+import com.example.microware.ui.layout.StackScope
 import com.example.microware.util.Id
 import com.example.microware.util.attempt
 import com.example.microware.util.insetPadding
@@ -47,7 +47,7 @@ internal fun PublishedGames(
     key: Any,
     load: suspend () -> List<Model.Game>,
     remove: (suspend (gameId: Long) -> HttpStatusCode)?,
-    header: @Composable () -> Unit,
+    header: @Composable StackScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val dragController = remember { DragController<Game>() }
@@ -63,14 +63,14 @@ internal fun PublishedGames(
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
         val toolbar = rememberToolbarState(dragController)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .insetPadding()
-                .then(if (remove != null) Modifier.padding(toolbarClearance(HandleSize)) else Modifier),
-        ) {
-            header()
-            LoadingContent(games, Modifier.weight(1f)) { loaded ->
+        WithCommunityHeader(header) {
+            LoadingContent(
+                games,
+                Modifier
+                    .fillMaxSize()
+                    .insetPadding()
+                    .then(if (remove != null) Modifier.padding(toolbarClearance(HandleSize)) else Modifier),
+            ) { loaded ->
                 Grid(
                     items = loaded.filterNot { it.id in removed },
                     itemSize = DpSize(128.dp, 256.dp),

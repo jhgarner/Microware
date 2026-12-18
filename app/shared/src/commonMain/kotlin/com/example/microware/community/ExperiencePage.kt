@@ -2,11 +2,14 @@ package com.example.microware.community
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,8 +23,10 @@ import com.example.microware.ui.components.IconCheckbox
 import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawPublishIcon
 import com.example.microware.ui.icons.drawWorldIcon
+import com.example.microware.ui.layout.LocalInsets
+import com.example.microware.ui.layout.StackScope
+import com.example.microware.ui.layout.insets
 import com.example.microware.unpublishGame
-import com.example.microware.util.insetPadding
 
 private sealed interface ExperienceTab {
     data object Settings : ExperienceTab
@@ -44,13 +49,12 @@ internal fun ExperiencePage(
     val gamesTab = draft.serverId
         ?.takeIf { owned || draft.playable }
         ?.let(ExperienceTab::Games)
-    val header = @Composable {
-        ExperienceHeader(draft, tab, gamesTab, onTabChange = { tab = it })
+    val header: @Composable StackScope.() -> Unit = {
+        ExperienceTabs(draft, tab, gamesTab, onTabChange = { tab = it })
     }
 
     when (val tab = tab) {
-        ExperienceTab.Settings -> Column(Modifier.fillMaxSize().insetPadding()) {
-            header()
+        ExperienceTab.Settings -> WithCommunityHeader(header) {
             ExperienceSettings(draft, editable = owned, onChange, onSaved)
         }
 
@@ -64,27 +68,25 @@ internal fun ExperiencePage(
 }
 
 @Composable
-private fun ExperienceHeader(
+private fun ExperienceTabs(
     draft: ExperienceDraft,
     tab: ExperienceTab,
     gamesTab: ExperienceTab.Games?,
     onTabChange: (ExperienceTab) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().height(72.dp)) {
+    IconButton(
+        description = "Experience settings",
+        modifier = Modifier.size(64.dp),
+        selected = tab == ExperienceTab.Settings,
+        onClick = { onTabChange(ExperienceTab.Settings) },
+    ) { drawFitted(draft.banner.sprite) }
+    if (gamesTab != null) {
         IconButton(
-            description = "Experience settings",
+            description = "Experience games",
             modifier = Modifier.size(64.dp),
-            selected = tab == ExperienceTab.Settings,
-            onClick = { onTabChange(ExperienceTab.Settings) },
-        ) { drawFitted(draft.banner.sprite) }
-        if (gamesTab != null) {
-            IconButton(
-                description = "Experience games",
-                modifier = Modifier.size(64.dp),
-                selected = tab == gamesTab,
-                onClick = { onTabChange(gamesTab) },
-            ) { drawWorldIcon() }
-        }
+            selected = tab == gamesTab,
+            onClick = { onTabChange(gamesTab) },
+        ) { drawWorldIcon() }
     }
 }
 
@@ -95,8 +97,8 @@ private fun ExperienceSettings(
     onChange: (ExperienceDraft) -> Unit,
     onSaved: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(64.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = insets.topDp())) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp)) {
             IconCheckbox(
                 description = "Allow publishing into experience",
                 checked = draft.publishable,
@@ -114,18 +116,20 @@ private fun ExperienceSettings(
                 modifier = Modifier.size(width = 104.dp, height = 64.dp),
             ) { drawPlayIcon() }
         }
-        ArtworkCanvas(
-            sprite = draft.banner.sprite,
-            editorKey = draft.id,
-            editing = ArtworkEditing(
-                edit = { banner -> onChange(draft.copy(banner = Banner(banner))) },
-                save = {
-                    draft.save()
-                    onSaved()
-                },
-            ).takeIf { editable },
-            modifier = Modifier.weight(1f),
-        )
+        CompositionLocalProvider(LocalInsets provides insets.except(WindowInsetsSides.Top)) {
+            ArtworkCanvas(
+                sprite = draft.banner.sprite,
+                editorKey = draft.id,
+                editing = ArtworkEditing(
+                    edit = { banner -> onChange(draft.copy(banner = Banner(banner))) },
+                    save = {
+                        draft.save()
+                        onSaved()
+                    },
+                ).takeIf { editable },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

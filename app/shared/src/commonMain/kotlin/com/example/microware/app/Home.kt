@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.APP_VERSION
 import com.example.microware.AdminMode
@@ -42,6 +43,7 @@ import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCommunityHomeIcon
 import com.example.microware.ui.icons.drawCreateIcon
 import com.example.microware.ui.icons.drawHomePlayIcon
+import com.example.microware.ui.layout.CenterAfterLead
 import com.example.microware.ui.layout.insets
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
@@ -79,28 +81,30 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
             }
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        Banners()
-        HomeButtons(navigate)
-        AdminToggle(
-            mode = adminMode,
-            onModeChange = { adminMode = it },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = insets.rightDp(), bottom = insets.bottomDp()),
-        )
-    }
+    CenterAfterLead(
+        leadRoom = MinBannerSize + DpSize(BannerPadding * 2, BannerPadding * 2),
+        modifier = Modifier.fillMaxSize().padding(insets.asPadding()),
+        lead = {
+            Box {
+                Banners(Modifier.align(Alignment.Center).padding(BannerPadding))
+                AdminToggle(
+                    mode = adminMode,
+                    onModeChange = { adminMode = it },
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        },
+        center = { HomeButtons(navigate, Modifier.aspectRatio(1f)) },
+    )
 }
 
+private val MinBannerSize = DpSize(160.dp, 40.dp)
+private val BannerPadding = 16.dp
+
 @Composable
-private fun HomeButtons(navigate: (HomeNavigation) -> Unit) {
+private fun HomeButtons(navigate: (HomeNavigation) -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.padding(
-            start = insets.leftDp(),
-            end = insets.rightDp(),
-        )
-            .fillMaxSize()
-            .aspectRatio(1f),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -137,7 +141,7 @@ private fun HomeButtons(navigate: (HomeNavigation) -> Unit) {
 }
 
 @Composable
-private fun Banners() {
+private fun Banners(modifier: Modifier = Modifier) {
     var banners by remember { mutableStateOf(listOf<Banner>()) }
     LaunchedEffect(Unit) {
         val sprites = runCatching { getBanners() }.getOrElse { listOf() }
@@ -157,7 +161,7 @@ private fun Banners() {
             }
         }
     }
-    HorizontalPager(pagerState) {
+    HorizontalPager(pagerState, modifier) {
         DrawBanner(banners[((it - 500) % banners.size + banners.size) % banners.size])
     }
 }
