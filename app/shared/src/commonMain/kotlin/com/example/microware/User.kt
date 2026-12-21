@@ -6,8 +6,7 @@ import com.example.microware.platform.AppStorage
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-// Is this remotely secure? No. It'll work for now though since I'm just testing with friends and
-// the security of this app is really not important right now. A better solution would use PassKeys.
+/** Someone who uses MicroWare. Their uuid is public, so only their [DeviceSecret] proves who they are. */
 data class User(val uuid: Uuid) {
     @OptIn(ExperimentalUuidApi::class)
     constructor() : this(Uuid.generateV4())

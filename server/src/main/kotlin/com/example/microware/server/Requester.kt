@@ -10,8 +10,8 @@ import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import kotlin.uuid.Uuid
 
-/** Who a request claims to come from, and whether it asks to act as an admin. */
-data class Caller(val uuid: Uuid, val adminMode: Boolean = false)
+/** Who a request claims to come from, the secret proving it, and whether it asks to act as an admin. */
+data class Caller(val uuid: Uuid, val secret: String, val adminMode: Boolean = false)
 
 /** A user whose request has been checked. In admin mode they own every community and game. */
 class Requester(val id: EntityID<Long>, private val adminMode: Boolean) {

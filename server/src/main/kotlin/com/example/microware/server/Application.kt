@@ -121,12 +121,14 @@ private val addedColumns = listOf(
     Tables.Action.moveWithinTargetParameter,
     Tables.Obj.shelved,
     Tables.Trigger.shelved,
+    Tables.User.secretHash,
 )
 
 /**
- * Databases that predate collision counts, action parameters and game libraries gain their
- * columns. Existing collisions need one object, existing actions keep selecting by tag and
- * existing objects and logic belong to their game rather than its library.
+ * Databases that predate collision counts, action parameters, game libraries and user secrets gain
+ * their columns. Existing collisions need one object, existing actions keep selecting by tag,
+ * existing objects and logic belong to their game rather than its library and existing users are
+ * claimed by the first secret they send.
  */
 internal fun migrateAddedColumns() {
     transaction {
@@ -222,8 +224,8 @@ fun Application.module() {
     install(ContentNegotiation) { json() }
     routing {
         query("/version") {
-            val uuid = call.request.header(Headers.USER)
-            if (uuid != null && transaction { Dao.isAdmin(Uuid.parseHex(uuid)) }) {
+            val caller = callerOrNull()
+            if (caller != null && transaction { Dao.isAdmin(caller) }) {
                 call.response.header(Headers.ADMIN, "true")
             }
             call.respond(APP_VERSION)
@@ -382,7 +384,10 @@ private suspend fun RoutingContext.setOwner(owner: Boolean) {
     call.respond(HttpStatusCode.OK, Unit)
 }
 
-private fun RoutingContext.caller(): Caller {
-    val uuid = call.request.header(Headers.USER) ?: throw Exception("No user provided")
-    return Caller(Uuid.parseHex(uuid), adminMode = call.request.header(Headers.ADMIN_MODE) == "true")
+private fun RoutingContext.caller(): Caller = callerOrNull() ?: throw Exception("No user provided")
+
+private fun RoutingContext.callerOrNull(): Caller? {
+    val uuid = call.request.header(Headers.USER) ?: return null
+    val secret = call.request.header(Headers.SECRET) ?: return null
+    return Caller(Uuid.parseHex(uuid), secret, adminMode = call.request.header(Headers.ADMIN_MODE) == "true")
 }

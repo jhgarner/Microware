@@ -41,30 +41,43 @@ import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import java.security.MessageDigest
 import kotlin.uuid.Uuid
 
 object Dao {
-    fun isAdmin(uuid: Uuid): Boolean = !(Tables.Admin innerJoin Tables.User)
-        .select(Tables.Admin.user)
-        .where { isUser(uuid) }
-        .empty()
+    fun isAdmin(caller: Caller): Boolean = isAdmin(authenticate(caller))
+
+    private fun isAdmin(user: EntityID<Long>): Boolean =
+        !Tables.Admin.selectAll().where { Tables.Admin.user eq user }.empty()
 
     private fun requester(caller: Caller): Requester {
-        require(!caller.adminMode || isAdmin(caller.uuid)) { "Only admins may use admin mode" }
-        return Requester(withUser(caller.uuid), caller.adminMode)
+        val user = authenticate(caller)
+        require(!caller.adminMode || isAdmin(user)) { "Only admins may use admin mode" }
+        return Requester(user, caller.adminMode)
     }
 
-    private fun withUser(userUuid: Uuid): EntityID<Long> = Tables.User
-        .select(Tables.User.id)
-        .where { isUser(userUuid) }
-        .map { it[Tables.User.id] }
-        .firstOrNull()
-        ?: createUser(userUuid)
+    /** The caller's user, which their secret creates if it is new or claims if it predates secrets. */
+    private fun authenticate(caller: Caller): EntityID<Long> {
+        val secretHash = caller.secret.secretHash()
+        val user = Tables.User
+            .select(Tables.User.id, Tables.User.secretHash)
+            .where { isUser(caller.uuid) }
+            .firstOrNull()
+            ?: return createUser(caller.uuid, secretHash)
 
-    fun createUser(uuid: Uuid): EntityID<Long> = uuid.toLongs { upperBits, lowerBits ->
+        val userId = user[Tables.User.id]
+        when (val storedHash = user[Tables.User.secretHash]) {
+            null -> Tables.User.update({ Tables.User.id eq userId }) { it[this.secretHash] = secretHash }
+            else -> require(MessageDigest.isEqual(storedHash, secretHash)) { "Wrong secret" }
+        }
+        return userId
+    }
+
+    fun createUser(uuid: Uuid, secretHash: ByteArray? = null): EntityID<Long> = uuid.toLongs { upperBits, lowerBits ->
         Tables.User.insertAndGetId {
             it[upper] = upperBits
             it[lower] = lowerBits
+            it[this.secretHash] = secretHash
         }
     }
 
@@ -720,6 +733,8 @@ private fun ResultRow.toSprite(table: Alias<Tables.Sprite>) = Sprite(
     height = this[table[Tables.Sprite.height]],
     pixels = this[table[Tables.Sprite.pixels]],
 )
+
+private fun String.secretHash(): ByteArray = MessageDigest.getInstance("SHA-256").digest(encodeToByteArray())
 
 private fun ResultRow.toUuid() = Uuid.fromLongs(this[Tables.User.upper], this[Tables.User.lower])
 

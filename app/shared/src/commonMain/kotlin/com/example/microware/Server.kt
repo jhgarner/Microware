@@ -25,6 +25,7 @@ import io.ktor.http.path
 import io.ktor.serialization.kotlinx.json.json
 
 private val user: User = User.loadOrCreate()
+private val secret: DeviceSecret = DeviceSecret.loadOrCreate()
 
 private val client = HttpClient() {
     install(ContentNegotiation) {
@@ -41,6 +42,7 @@ private fun URLBuilder.server(path: String) {
 
 private fun HttpRequestBuilder.asUser() {
     header(Headers.USER, user.uuid.toHexString())
+    header(Headers.SECRET, secret.value)
     if (adminMode == AdminMode.On) header(Headers.ADMIN_MODE, "true")
 }
 

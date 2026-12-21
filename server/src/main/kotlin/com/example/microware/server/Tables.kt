@@ -15,6 +15,9 @@ object Tables {
         val lower = long("lower")
         val upper = long("upper")
 
+        /** Users who predate secrets have none until their device claims the account. */
+        val secretHash = binary("secretHash", 32).nullable()
+
         init {
             index("uuid", isUnique = true, lower, upper)
         }

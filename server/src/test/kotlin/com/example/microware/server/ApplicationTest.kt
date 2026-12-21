@@ -40,6 +40,7 @@ class ApplicationTest {
         suspend fun versionCheck(uuid: Uuid) = client.request("/version") {
             method = HttpMethod.Query
             header(Headers.USER, uuid.toHexString())
+            header(Headers.SECRET, "secret")
         }
 
         assertEquals("true", versionCheck(admin).headers[Headers.ADMIN])
