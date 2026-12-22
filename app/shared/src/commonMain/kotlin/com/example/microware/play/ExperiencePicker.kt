@@ -18,9 +18,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import com.example.microware.ui.components.EmptyDesert
+import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.components.LoadingContent
-import com.example.microware.ui.icons.drawBackIcon
 import com.example.microware.ui.layout.WithHeader
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Loadable
@@ -34,11 +34,7 @@ fun PickExperience(
 ) {
     WithHeader(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-        header = {
-            IconButton(description = "Back from play", modifier = Modifier.size(52.dp), onClick = onBack) {
-                drawBackIcon()
-            }
-        },
+        header = { BackButton("Back from play", onBack) },
     ) {
         LoadingContent(experiences, Modifier.fillMaxSize().padding(insets.asPadding())) { loaded ->
             LazyVerticalGrid(

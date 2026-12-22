@@ -85,8 +85,10 @@ internal fun CommunityEditor(
     onSave: suspend (CommunityDraft) -> Unit,
     onOpenExperience: (ExperienceDraft) -> Unit,
     onOpenMember: (communityId: Long, Member) -> Unit,
+    onBack: () -> Unit,
 ) {
     WithCommunityHeader(
+        onBack = onBack,
         header = { CommunityTabs(draft, tab, onTabChange) },
     ) {
         when (tab) {

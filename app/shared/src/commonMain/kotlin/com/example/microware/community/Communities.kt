@@ -1,8 +1,8 @@
 package com.example.microware.community
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,13 +45,16 @@ private sealed interface CommunityPanel {
 }
 
 @Composable
-fun Communities() {
+fun Communities(onBack: () -> Unit) {
     var refresh by remember { mutableStateOf(0) }
     var panel by remember { mutableStateOf(listOf<CommunityPanel>()) }
     val communities = produceLoadable(refresh) {
         getCommunityMetadata().map { it.toCommunityDraft() }
     }
-    SystemBackHandler(enabled = panel.isNotEmpty()) { panel = panel.dropLast(1) }
+    fun goBack() {
+        if (panel.isEmpty()) onBack() else panel = panel.dropLast(1)
+    }
+    SystemBackHandler(onBack = ::goBack)
     fun replaceTop(updated: CommunityPanel) {
         panel = panel.dropLast(1) + updated
     }
@@ -62,34 +65,37 @@ fun Communities() {
         when (val currentPanel = panel.lastOrNull()) {
             null -> {
                 val dragController = remember { DragController<CommunityDraft>() }
-                Column(
-                    modifier = Modifier
-                        .dragObserver(dragController)
-                        .insetPadding()
-                        .padding(toolbarClearance(HandleSize)),
-                ) {
-                    LoadingContent(communities, Modifier.weight(1f)) { loaded ->
-                        Grid(
-                            items = loaded,
-                            itemSize = DpSize(100.dp, 100.dp),
-                            dragSource = dragController,
-                            dragTarget = dragController,
-                            onMove = { _, _ -> },
-                            showsGhost = true,
-                            preview = { community ->
-                                Canvas(
-                                    Modifier
-                                        .semantics { contentDescription = "Community" }
-                                        .padding(8.dp),
-                                ) {
-                                    drawImage(
-                                        image = community.avatar.sprite.bitmap,
-                                        dstSize = size.toIntSize(),
-                                        filterQuality = FilterQuality.None,
-                                    )
-                                }
-                            },
-                        )
+                Box(Modifier.dragObserver(dragController)) {
+                    WithCommunityHeader(::goBack) {
+                        LoadingContent(
+                            communities,
+                            Modifier
+                                .fillMaxSize()
+                                .insetPadding()
+                                .padding(toolbarClearance(HandleSize)),
+                        ) { loaded ->
+                            Grid(
+                                items = loaded,
+                                itemSize = DpSize(100.dp, 100.dp),
+                                dragSource = dragController,
+                                dragTarget = dragController,
+                                onMove = { _, _ -> },
+                                showsGhost = true,
+                                preview = { community ->
+                                    Canvas(
+                                        Modifier
+                                            .semantics { contentDescription = "Community" }
+                                            .padding(8.dp),
+                                    ) {
+                                        drawImage(
+                                            image = community.avatar.sprite.bitmap,
+                                            dstSize = size.toIntSize(),
+                                            filterQuality = FilterQuality.None,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -98,20 +104,23 @@ fun Communities() {
                     editor = Handle(
                         onTap = { panel += listOf(CommunityPanel.Join) },
                         onDrop = { panel += listOf(CommunityPanel.Edit(it.item)) },
+                        views = true,
                     ),
                 )
             }
 
             CommunityPanel.Join -> {
-                JoinCommunity(
-                    onJoin = { id ->
-                        val joined = joinCommunity(id) == HttpStatusCode.OK
-                        refresh++
-                        if (joined) panel = listOf()
-                        joined
-                    },
-                    onCreate = { panel += listOf(CommunityPanel.Edit(newCommunityDraft())) },
-                )
+                WithCommunityHeader(::goBack) {
+                    JoinCommunity(
+                        onJoin = { id ->
+                            val joined = joinCommunity(id) == HttpStatusCode.OK
+                            refresh++
+                            if (joined) panel = listOf()
+                            joined
+                        },
+                        onCreate = { panel += listOf(CommunityPanel.Edit(newCommunityDraft())) },
+                    )
+                }
                 HiddenToolbar()
             }
 
@@ -134,6 +143,7 @@ fun Communities() {
                     onOpenMember = { communityId, member ->
                         panel += listOf(CommunityPanel.Profile(communityId, member, currentPanel.draft.owned))
                     },
+                    onBack = ::goBack,
                 )
                 if (currentPanel.tab !in tabsWithToolbars) HiddenToolbar()
             }
@@ -143,13 +153,14 @@ fun Communities() {
                     draft = currentPanel.draft,
                     owned = currentPanel.owned,
                     onChange = { replaceTop(currentPanel.copy(draft = it)) },
-                    onSaved = { panel = panel.dropLast(1) },
+                    onSaved = ::goBack,
+                    onBack = ::goBack,
                 )
                 HiddenToolbar()
             }
 
             is CommunityPanel.Profile -> {
-                MemberPage(currentPanel.communityId, currentPanel.member, currentPanel.owned)
+                MemberPage(currentPanel.communityId, currentPanel.member, currentPanel.owned, onBack = ::goBack)
                 HiddenToolbar()
             }
         }

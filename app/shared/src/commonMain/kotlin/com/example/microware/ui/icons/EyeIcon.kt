@@ -20,7 +20,7 @@ private const val LashLength = .14f
 private val LashPositions = listOf(.25f, .5f, .75f)
 
 /** An eye that is wide open, lashes up, at [openness] 1 and shut, lashes down, at 0. */
-internal fun DrawScope.drawEyeIcon(openness: Float) {
+internal fun DrawScope.drawEyeIcon(openness: Float, outline: Color = Color.Black) {
     val left = Offset(size.width * CornerInset, size.height / 2)
     val right = Offset(size.width * (1 - CornerInset), size.height / 2)
     val lowerControl = Offset(size.width / 2, size.height * (.5f + LidBulge))
@@ -39,14 +39,14 @@ internal fun DrawScope.drawEyeIcon(openness: Float) {
         drawCircle(Palette.Cyan.color, size.minDimension * .2f, center)
         drawCircle(Color.Black, size.minDimension * .09f, center)
     }
-    drawPath(eye, Color.Black, style = Stroke(stroke))
+    drawPath(eye, outline, style = Stroke(stroke))
 
     val lashDirection = 1 - 2 * openness
     for (t in LashPositions) {
         val root = quadraticPoint(left, upperControl, right, t)
         val lean = (t - .5f) * size.width * LashLength
         val tip = root + Offset(lean, lashDirection * size.height * LashLength * (1 - abs(t - .5f)))
-        drawLine(Color.Black, root, tip, stroke, StrokeCap.Round)
+        drawLine(outline, root, tip, stroke, StrokeCap.Round)
     }
 }
 

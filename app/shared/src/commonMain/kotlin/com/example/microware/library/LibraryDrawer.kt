@@ -50,7 +50,6 @@ internal fun <T : Identifiable<T>> libraryHandle(
     keep: (Offer<T>) -> Unit = { library.save(it.item) },
 ): Handle<T> {
     var locked by remember(toolbar.open == HandleSlot.End) { mutableStateOf(true) }
-    SystemBackHandler(enabled = !locked) { locked = true }
 
     return Handle(
         onDrop = keep,
@@ -78,6 +77,7 @@ internal fun <T : Identifiable<T>> libraryHandle(
 @Composable
 private fun <T : Identifiable<T>> UnlockedLibrary(library: Library<T>, onLock: () -> Unit) {
     val controller = remember { DragController<T>() }
+    SystemBackHandler(onBack = onLock)
 
     DrawerSubscreen(Modifier.dragObserver(controller)) {
         ShelvesPanel(

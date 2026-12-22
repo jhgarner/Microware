@@ -22,7 +22,6 @@ import com.example.microware.game.events.GamesEvent.Companion.forGame
 import com.example.microware.games.GamesPage
 import com.example.microware.games.store.SavedGames
 import com.example.microware.games.store.GameStore
-import com.example.microware.platform.SystemBackHandler
 import com.example.microware.play.PlayPage
 import com.example.microware.ui.components.Overlay
 import com.example.microware.ui.layout.Insets
@@ -92,10 +91,7 @@ fun App() {
                         },
                     )
 
-                    HomeNavigation.Community -> {
-                        SystemBackHandler { navigation = null }
-                        Communities()
-                    }
+                    HomeNavigation.Community -> Communities(onBack = { navigation = null })
                 }
             }
             Overlay()

@@ -19,6 +19,7 @@ import com.example.microware.game.model.Game
 import com.example.microware.game.model.World
 import com.example.microware.library.libraryHandle
 import com.example.microware.platform.SystemBackHandler
+import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.Grid
 import com.example.microware.ui.components.Handle
 import com.example.microware.ui.components.Toolbar
@@ -29,6 +30,7 @@ import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.gestures.dragObserver
+import com.example.microware.ui.layout.WithHeader
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Id
 import kotlinx.collections.immutable.persistentListOf
@@ -56,32 +58,32 @@ internal fun BoxWithConstraintsScope.GamesPage(
             .fillMaxSize()
             .dragObserver(dragController),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(insets.asPadding())
-                .padding(toolbarClearance()),
+        WithHeader(
+            modifier = Modifier.fillMaxSize(),
+            header = { BackButton("Back from games", onBack) },
         ) {
-            Grid(
-                items = games,
-                dragTarget = dragController,
-                dragSource = dragController,
-                onMove = { gameId, targetIndex ->
-                    handler { games ->
-                        val sourceIndex = games.indexOfFirst { it.id == gameId }
-                        val game = games[sourceIndex]
-                        games.removingAt(sourceIndex).addingAt(targetIndex, game)
-                    }
-                },
-                onDrop = { offer, targetIndex ->
-                    val restoredGame = offer.item.newId()
-                    handler { it.addingAt(targetIndex, restoredGame) }
-                },
-                itemSize = DpSize(128.dp, 256.dp),
-                showsGhost = true,
-                ghostAlpha = ghostAlpha,
-                preview = { GamePreview(it) },
-            )
+            Box(Modifier.padding(insets.asPadding()).padding(toolbarClearance())) {
+                Grid(
+                    items = games,
+                    dragTarget = dragController,
+                    dragSource = dragController,
+                    onMove = { gameId, targetIndex ->
+                        handler { games ->
+                            val sourceIndex = games.indexOfFirst { it.id == gameId }
+                            val game = games[sourceIndex]
+                            games.removingAt(sourceIndex).addingAt(targetIndex, game)
+                        }
+                    },
+                    onDrop = { offer, targetIndex ->
+                        val restoredGame = offer.item.newId()
+                        handler { it.addingAt(targetIndex, restoredGame) }
+                    },
+                    itemSize = DpSize(128.dp, 256.dp),
+                    showsGhost = true,
+                    ghostAlpha = ghostAlpha,
+                    preview = { GamePreview(it) },
+                )
+            }
         }
 
         this@GamesPage.Toolbar(

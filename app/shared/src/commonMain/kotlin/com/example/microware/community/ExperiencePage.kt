@@ -44,6 +44,7 @@ internal fun ExperiencePage(
     owned: Boolean,
     onChange: (ExperienceDraft) -> Unit,
     onSaved: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var tab by remember(draft.id) { mutableStateOf<ExperienceTab>(ExperienceTab.Settings) }
     val gamesTab = draft.serverId
@@ -54,7 +55,7 @@ internal fun ExperiencePage(
     }
 
     when (val tab = tab) {
-        ExperienceTab.Settings -> WithCommunityHeader(header) {
+        ExperienceTab.Settings -> WithCommunityHeader(onBack, header) {
             ExperienceSettings(draft, editable = owned, onChange, onSaved)
         }
 
@@ -62,6 +63,7 @@ internal fun ExperiencePage(
             key = tab.experienceId,
             load = { getExperienceGames(tab.experienceId) },
             remove = if (owned) { gameId -> unpublishGame(tab.experienceId, gameId) } else null,
+            onBack = onBack,
             header = header,
         )
     }

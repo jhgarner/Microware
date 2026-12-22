@@ -159,6 +159,16 @@ class ToolbarScreenshotTest {
     }
 
     @Test
+    fun viewingToolbar() {
+        show { Toolbar(rememberToolbarState(objects), editor = Handle(onTap = {}, onDrop = {}, views = true)) }
+        shot("viewing_idle")
+        objects.hold(Obj(20, 20), Offset(180f, 300f))
+        shot("viewing_dragging")
+        objects.hold(Obj(20, 20), Offset(180f, 600f))
+        shot("viewing_hovering")
+    }
+
+    @Test
     fun worldToolbarDrawers() {
         showWorldToolbar()
         objects.drop(world.value.objects.first(), screen.trash)

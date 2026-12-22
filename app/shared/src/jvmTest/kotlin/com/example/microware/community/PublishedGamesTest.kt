@@ -34,7 +34,7 @@ class PublishedGamesTest {
                 LocalInsets provides Insets.new(),
                 LocalDrawerLayer provides DrawerLayer(),
             ) {
-                PublishedGames(key = Unit, load = { error("offline") }, remove = null, header = {})
+                PublishedGames(key = Unit, load = { error("offline") }, remove = null, onBack = {}, header = {})
             }
         }
         composeRule.mainClock.advanceTimeBy(2000)
@@ -58,6 +58,7 @@ class PublishedGamesTest {
                             removed += it
                             serverAnswer
                         },
+                        onBack = {},
                         header = {},
                     )
                 }

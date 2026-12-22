@@ -47,6 +47,7 @@ internal fun PublishedGames(
     key: Any,
     load: suspend () -> List<Model.Game>,
     remove: (suspend (gameId: Long) -> HttpStatusCode)?,
+    onBack: () -> Unit,
     header: @Composable StackScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -63,7 +64,7 @@ internal fun PublishedGames(
 
     BoxWithConstraints(Modifier.fillMaxSize().dragObserver(dragController)) {
         val toolbar = rememberToolbarState(dragController)
-        WithCommunityHeader(header) {
+        WithCommunityHeader(onBack, header) {
             LoadingContent(
                 games,
                 Modifier

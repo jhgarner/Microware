@@ -42,13 +42,14 @@ import kotlinx.coroutines.launch
  * community's owners and the member themself can take those games out of the community.
  */
 @Composable
-internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boolean) {
+internal fun MemberPage(communityId: Long, member: Member, ownedCommunity: Boolean, onBack: () -> Unit) {
     val canRemoveGames = ownedCommunity || member.user == LocalUser.current
 
     PublishedGames(
         key = member.user,
         load = { getMemberGames(communityId, member.user) },
         remove = if (canRemoveGames) { gameId -> removeCommunityGame(communityId, gameId) } else null,
+        onBack = onBack,
     ) {
         CopyableUserIcon(member.user, Modifier.size(64.dp))
         OwnerCheckbox(communityId, member, editable = ownedCommunity)

@@ -20,6 +20,7 @@ import com.example.microware.community.CommunityTab
 import com.example.microware.community.ExperiencePage
 import com.example.microware.community.JoinCommunity
 import com.example.microware.community.PublishedGames
+import com.example.microware.community.WithCommunityHeader
 import com.example.microware.community.newCommunityDraft
 import com.example.microware.community.newExperienceDraft
 import com.example.microware.core.BannerHeight
@@ -123,7 +124,11 @@ class PageScreenshotTest(private val screen: Screen) {
 
     @Test
     fun joinCommunity() {
-        show { JoinCommunity(onJoin = { false }, onCreate = {}) }
+        show {
+            WithCommunityHeader(onBack = {}) {
+                JoinCommunity(onJoin = { false }, onCreate = {})
+            }
+        }
         shot("community_join")
     }
 
@@ -136,6 +141,7 @@ class PageScreenshotTest(private val screen: Screen) {
             onSave = {},
             onOpenExperience = {},
             onOpenMember = { _, _ -> },
+            onBack = {},
         )
     }
 
@@ -159,6 +165,7 @@ class PageScreenshotTest(private val screen: Screen) {
                 owned = true,
                 onChange = {},
                 onSaved = {},
+                onBack = {},
             )
         }
         shot("experience_settings")
@@ -171,6 +178,7 @@ class PageScreenshotTest(private val screen: Screen) {
                 key = Unit,
                 load = { List(4) { Model.Game(it.toLong(), Model.World(emptyList()), emptyList()) } },
                 remove = { HttpStatusCode.OK },
+                onBack = {},
                 header = {},
             )
         }

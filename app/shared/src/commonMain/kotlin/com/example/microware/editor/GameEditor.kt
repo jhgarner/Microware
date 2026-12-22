@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.editor.logic.LogicEditToolbar
 import com.example.microware.editor.logic.LogicEditorContent
-import com.example.microware.editor.logic.LogicEditorPage
 import com.example.microware.editor.logic.LogicLook
 import com.example.microware.editor.logic.rememberLogicEditorState
 import com.example.microware.editor.world.ObjectLook
@@ -40,9 +39,9 @@ import com.example.microware.library.Library
 import com.example.microware.library.LocalShelf
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.HiddenToolbar
+import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.gestures.dragObserver
-import com.example.microware.ui.icons.drawBackIcon
 import com.example.microware.ui.icons.drawLogicIcon
 import com.example.microware.ui.icons.drawObjectOrderIcon
 import com.example.microware.ui.icons.drawPlayIcon
@@ -62,7 +61,6 @@ fun BoxWithConstraintsScope.GameEditor(
     publish: (@Composable (Game) -> Unit)?,
 ) {
     var page by remember { mutableStateOf(GameEditorPage.World) }
-    var logicPage by remember { mutableStateOf<LogicEditorPage>(LogicEditorPage.List) }
     var lastEditorPage by remember { mutableStateOf(GameEditorPage.World) }
     var playSession by remember { mutableStateOf(0) }
     val worldEditorState = rememberWorldEditorState()
@@ -88,22 +86,12 @@ fun BoxWithConstraintsScope.GameEditor(
     val toolbarPage = GameEditorPage.entries[pagerState.targetPage]
 
     val onPageChange1 = { selectedPage: GameEditorPage ->
-        if (selectedPage == GameEditorPage.World) {
-            logicPage = LogicEditorPage.List
-        }
         if (selectedPage == GameEditorPage.Play) {
             playSession++
         }
         page = selectedPage
     }
-    val onBack1 = {
-        if (page == GameEditorPage.Logic && logicPage is LogicEditorPage.Editing) {
-            logicPage = LogicEditorPage.List
-        } else {
-            onBack()
-        }
-    }
-    SystemBackHandler(onBack = onBack1)
+    SystemBackHandler(onBack = onBack)
     val activeDragController = when (toolbarPage) {
         GameEditorPage.World,
         GameEditorPage.Objects,
@@ -123,12 +111,7 @@ fun BoxWithConstraintsScope.GameEditor(
                 EditorTabs(
                     page = page,
                     canPublish = publish != null,
-                    backDescription = if (page == GameEditorPage.Logic && logicPage is LogicEditorPage.Editing) {
-                        "Back to logic list"
-                    } else {
-                        "Back from game editor"
-                    },
-                    onBack = onBack1,
+                    onBack = onBack,
                     onPageChange = onPageChange1,
                 )
             },
@@ -156,8 +139,6 @@ fun BoxWithConstraintsScope.GameEditor(
                             logics = game.logics,
                             handler = handler,
                             state = logicEditorState,
-                            page = logicPage,
-                            onPageChange = { logicPage = it },
                         )
 
                         GameEditorPage.Play -> player.PlayGame(active = page == GameEditorPage.Play)
@@ -210,15 +191,10 @@ fun BoxWithConstraintsScope.GameEditor(
 private fun StackScope.EditorTabs(
     page: GameEditorPage,
     canPublish: Boolean,
-    backDescription: String,
     onBack: () -> Unit,
     onPageChange: (GameEditorPage) -> Unit,
 ) {
-    IconButton(
-        description = backDescription,
-        modifier = Modifier.size(52.dp),
-        onClick = onBack,
-    ) { _ -> drawBackIcon() }
+    BackButton("Back from game editor", onBack)
     AlongToolbar(
         modifier = Modifier.weight(1f),
         arrangement = Arrangement.Center,

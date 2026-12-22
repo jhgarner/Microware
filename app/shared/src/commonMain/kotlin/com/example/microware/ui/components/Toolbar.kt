@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.layout.LocalToolbarSide
 import com.example.microware.ui.layout.ToolbarSide
@@ -22,13 +23,15 @@ import com.example.microware.ui.gestures.dropTarget
 /**
  * What a toolbar handle does. Tapping it runs [onTap] and then opens its [drawer], if it has one.
  * While something is dragged, it comes all the way out when it [accepts] the item, so the item
- * can be dropped on it, and tells [onHover] whenever the item is held over it.
+ * can be dropped on it, and tells [onHover] whenever the item is held over it. The editor handle
+ * shows an eye instead of a pencil when dropping an item only [views] it.
  */
 class Handle<T>(
     val onTap: (() -> Unit)? = null,
     val onDrop: ((Offer<T>) -> Unit)? = null,
     val accepts: (T) -> Boolean = { true },
     val onHover: (Boolean) -> Unit = {},
+    val views: Boolean = false,
     val fullScreen: Boolean = false,
     val drawerPadding: Dp = 12.dp,
     val drawer: (@Composable () -> Unit)? = null,
@@ -60,7 +63,7 @@ fun <T> rememberToolbarState(drag: DragTarget<T>): ToolbarState<T> {
 
 /**
  * The trash, editor and library handles along the toolbar, with their drawers. One drawer opens
- * at a time, and the other handles hide until it closes.
+ * at a time, and the other handles hide until it closes. Going back closes it.
  */
 @Composable
 fun <T> BoxWithConstraintsScope.Toolbar(
@@ -69,6 +72,7 @@ fun <T> BoxWithConstraintsScope.Toolbar(
     editor: Handle<T>? = null,
     library: Handle<T>? = null,
 ) {
+    SystemBackHandler(enabled = state.open != null, onBack = state::close)
     Scrim(visible = state.open != null)
     ToolbarHandle(state, HandleSlot.Start, trash)
     ToolbarHandle(state, HandleSlot.Middle, editor)
@@ -121,7 +125,7 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
         Drawer(slot, toolbar.open == slot, handle.fullScreen, handle.drawerPadding) { drawer() }
     }
     ButtonHandle(
-        type = slot.handleType(dragging = offer != null),
+        type = slot.handleType(dragging = offer != null, views = handle?.views == true),
         state = state,
         highlight = hovered,
         floating = slot == HandleSlot.Middle && handle?.drawer == null,
@@ -137,8 +141,12 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
     )
 }
 
-private fun HandleSlot.handleType(dragging: Boolean) = when (this) {
+private fun HandleSlot.handleType(dragging: Boolean, views: Boolean) = when (this) {
     HandleSlot.Start -> HandleType.Trash
-    HandleSlot.Middle -> if (dragging) HandleType.Edit else HandleType.Create
+    HandleSlot.Middle -> when {
+        !dragging -> HandleType.Create
+        views -> HandleType.View
+        else -> HandleType.Edit
+    }
     HandleSlot.End -> HandleType.Library
 }

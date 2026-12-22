@@ -64,6 +64,7 @@ internal fun CommunityExperiences(
             editor = Handle(
                 onTap = { onOpen(newExperienceDraft(communityId)) }.takeIf { owned },
                 onDrop = { onOpen(it.item) },
+                views = !owned,
             ),
         )
     }

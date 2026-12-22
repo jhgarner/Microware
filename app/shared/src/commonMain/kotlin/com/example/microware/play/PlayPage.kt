@@ -61,7 +61,7 @@ fun PlayPage(
 }
 
 @Composable
-private fun PlayPage(
+internal fun PlayPage(
     experiences: Loadable<List<PlayExperienceMetadata>>,
     onBack: () -> Unit,
     onSaveGame: (Game) -> Unit,
@@ -95,12 +95,13 @@ private fun PlayPage(
             }
         }
     } else {
+        val runScope = rememberCoroutineScope()
         PlayScreen(
             session = currentRun.session,
             onExit = { run = null },
             onSaveGame = onSaveGame,
             onReplay = {
-                scope.launch {
+                runScope.launch {
                     val games = loadGames(currentRun.experience)
                     if (games.isNotEmpty()) {
                         run = currentRun.copy(session = PlaySession(games))

@@ -100,7 +100,7 @@ internal fun CommunityMembers(
                     }
                 },
             ).takeIf { owned },
-            editor = Handle(onDrop = { onOpen(it.item) }),
+            editor = Handle(onDrop = { onOpen(it.item) }, views = true),
         )
     }
 }

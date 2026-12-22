@@ -80,11 +80,6 @@ import kotlinx.coroutines.launch
 private enum class ActionChoice { Move, MoveTo, MoveWithin, Win, Lose }
 private enum class TriggerLayout { Large, Small }
 
-sealed interface LogicEditorPage {
-    object List : LogicEditorPage
-    data class Editing(val index: Int?) : LogicEditorPage
-}
-
 private const val MaxActionSpeed = 3000
 private const val MaxCollisionCount = 100
 
@@ -101,20 +96,12 @@ internal fun LogicEditorContent(
     logics: List<Logic>,
     handler: (LogicsEvent) -> Unit,
     state: LogicEditorState,
-    page: LogicEditorPage,
-    onPageChange: (LogicEditorPage) -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val dragController = state.dragController
-    val editingIndex = (page as? LogicEditorPage.Editing)?.index
 
     fun applyLogicsChange(updatedLogics: List<Logic>) {
         handler { updatedLogics.toPersistentList() }
-        val editingLogicId = editingIndex?.let(logics::getOrNull)?.id ?: return
-        val updatedEditingIndex = updatedLogics.indexOfFirst { it.id == editingLogicId }
-        if (updatedEditingIndex != editingIndex) {
-            onPageChange(LogicEditorPage.Editing(updatedEditingIndex))
-        }
     }
 
     fun handleLogicDrop(logic: Logic, targetIndex: Int) {

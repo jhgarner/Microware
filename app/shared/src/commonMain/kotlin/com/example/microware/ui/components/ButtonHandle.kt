@@ -1,14 +1,17 @@
 package com.example.microware.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -46,6 +49,7 @@ import com.example.microware.editor.world.CreateTarget
 import com.example.microware.library.LibraryTarget
 import com.example.microware.ui.icons.ChevronDirection
 import com.example.microware.ui.icons.ChevronIcon
+import com.example.microware.ui.icons.drawEyeIcon
 import com.example.microware.util.toPx
 
 internal const val HandleMorphDurationMillis = 180
@@ -77,6 +81,12 @@ enum class HandleType(
         highlight = Palette.Cyan,
         slot = HandleSlot.Middle,
         content = { CreateTarget(it, true) },
+    ),
+    View(
+        foreground = Palette.Navy,
+        highlight = Palette.Cyan,
+        slot = HandleSlot.Middle,
+        content = ::ViewTarget,
     ),
     Library(
         foreground = Palette.Forest,
@@ -157,6 +167,7 @@ fun BoxWithConstraintsScope.ButtonHandle(
     }
 }
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 private fun HandleBody(
     type: HandleType,
@@ -197,19 +208,35 @@ private fun HandleBody(
             morphProgress = morphProgress,
         )
         Box(modifier = Modifier.size(HandleSize).align(edge.iconAlignment())) {
-            Crossfade(
-                targetState = state is HandleState.Open,
+            val icon = if (state is HandleState.Open) HandleIcon.Close else HandleIcon.Of(type)
+            updateTransition(icon, label = "handle icon").Crossfade(
                 animationSpec = tween(durationMillis = 180),
-                label = "handle icon",
-            ) { open ->
-                if (open) {
-                    ChevronIcon(direction = edge.chevronDirection(), color = foreground.color)
-                } else {
-                    type.content(foreground.color)
+                contentKey = HandleIcon::fadeKey,
+            ) { shown ->
+                when (shown) {
+                    HandleIcon.Close -> ChevronIcon(direction = edge.chevronDirection(), color = foreground.color)
+                    is HandleIcon.Of -> shown.type.content(foreground.color)
                 }
             }
         }
     }
+}
+
+private sealed interface HandleIcon {
+    data object Close : HandleIcon
+    data class Of(val type: HandleType) : HandleIcon
+
+    /** Icons fade into each other unless they share a key, as the plus and pencil do to morph instead. */
+    val fadeKey: Any
+        get() = when (this) {
+            Close -> Close
+            is Of -> if (type == HandleType.Edit) HandleType.Create else type
+        }
+}
+
+@Composable
+private fun ViewTarget(foreground: Color) {
+    Canvas(Modifier.fillMaxSize().padding(12.dp)) { drawEyeIcon(openness = 1f, outline = foreground) }
 }
 
 /**
