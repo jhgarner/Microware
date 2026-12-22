@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.example.microware.Palette
 import com.example.microware.editor.GameEditor
 import com.example.microware.editor.logic.LogicEditToolbar
 import com.example.microware.editor.logic.LogicLook
@@ -28,6 +29,7 @@ import com.example.microware.game.model.Game
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
+import com.example.microware.game.sprite.Sprite
 import com.example.microware.games.GamesPage
 import com.example.microware.library.GlobalShelf
 import com.example.microware.library.Library
@@ -58,6 +60,9 @@ class ToolbarScreenshotTest {
         val editor: Offset,
         val library: Offset,
         val openEditor: Offset,
+        val onionSkin: Offset,
+        val orderedObject: Offset,
+        val placedObject: Offset,
     ) {
         Portrait(
             DpSize(360.dp, 640.dp),
@@ -66,6 +71,9 @@ class ToolbarScreenshotTest {
             Offset(180f, 600f),
             Offset(340f, 590f),
             Offset(180f, 52f),
+            Offset(240f, 600f),
+            Offset(180f, 130f),
+            Offset(180f, 300f),
         ),
         Landscape(
             DpSize(640.dp, 360.dp),
@@ -74,6 +82,9 @@ class ToolbarScreenshotTest {
             Offset(588f, 180f),
             Offset(588f, 320f),
             Offset(60f, 180f),
+            Offset(588f, 240f),
+            Offset(300f, 80f),
+            Offset(318f, 166f),
         ),
     }
 
@@ -126,12 +137,13 @@ class ToolbarScreenshotTest {
 
     private fun showWorldToolbar() = show {
         WorldEditToolbar(
-            dragTarget = objects,
+            toolbar = rememberToolbarState(objects),
             dragSource = objects,
             world = world.value,
             library = Library(GlobalShelf({ listOf(Obj(8, 8)) }, {}), ObjectLook),
             handler = { world.value = it.modifyWorld(world.value) },
             willBeDeleted = mutableStateOf(false),
+            onionSkin = mutableStateOf(null),
         )
     }
 
@@ -247,4 +259,71 @@ class ToolbarScreenshotTest {
         composeRule.onNodeWithContentDescription("Play game").performClick()
         shot("editor_play")
     }
+
+    @Test
+    fun onionSkin() {
+        val face = Sprite.pattern(20, 20) { index ->
+            val (row, col) = index / 20 to index % 20
+            when {
+                row in 6..8 && (col in 5..6 || col in 13..14) -> Palette.Navy
+                row in 2..17 && col in 2..17 -> Palette.Orange
+                else -> Palette.Clear
+            }
+        }
+        val game = mutableStateOf(
+            Game(World(persistentListOf(Obj(Offset(54f, 100f), face))), persistentListOf()),
+        )
+        show {
+            GameEditor(
+                game = game.value,
+                handler = { game.value = it.modifyGame(game.value) },
+                publish = null,
+            )
+        }
+        val removeOnionSkin = composeRule.onNodeWithContentDescription("Remove onion skin")
+        composeRule.onNodeWithContentDescription("Order objects").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            down(screen.orderedObject)
+            moveTo(center)
+        }
+        shot("onion_dragging")
+        composeRule.onRoot().performTouchInput { moveTo(screen.onionSkin) }
+        shot("onion_hovering")
+        composeRule.onRoot().performTouchInput { up() }
+        shot("onion_held")
+        removeOnionSkin.assertExists()
+
+        tap(screen.editor)
+        shot("onion_editing")
+        tap(screen.openEditor)
+        composeRule.onNodeWithContentDescription("Edit logic").performClick()
+        shot("onion_logic")
+        composeRule.onNodeWithContentDescription("Edit world").performClick()
+        shot("onion_world")
+
+        tap(screen.onionSkin)
+        removeOnionSkin.assertDoesNotExist()
+        shot("onion_removed")
+
+        composeRule.onRoot().performTouchInput {
+            down(screen.placedObject)
+            moveTo(center)
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            moveTo(screen.onionSkin)
+            up()
+        }
+        composeRule.waitForIdle()
+        removeOnionSkin.assertExists()
+
+        tap(screen.editor)
+        removeOnionSkin.performClick()
+        shot("onion_cleared_while_editing")
+        removeOnionSkin.assertDoesNotExist()
+    }
+
+    @Test
+    fun onionSkinInLandscape() = inLandscape(::onionSkin)
 }

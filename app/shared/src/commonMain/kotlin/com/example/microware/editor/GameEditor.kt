@@ -26,6 +26,7 @@ import com.example.microware.editor.logic.LogicLook
 import com.example.microware.editor.logic.rememberLogicEditorState
 import com.example.microware.editor.world.ObjectLook
 import com.example.microware.editor.world.ObjectOrderEditor
+import com.example.microware.editor.world.OnionSkinSlot
 import com.example.microware.editor.world.WorldEditToolbar
 import com.example.microware.editor.world.WorldEditorContent
 import com.example.microware.editor.world.rememberWorldEditorState
@@ -39,6 +40,7 @@ import com.example.microware.library.Library
 import com.example.microware.library.LocalShelf
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.HiddenToolbar
+import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.gestures.dragObserver
@@ -64,6 +66,7 @@ fun BoxWithConstraintsScope.GameEditor(
     var lastEditorPage by remember { mutableStateOf(GameEditorPage.World) }
     var playSession by remember { mutableStateOf(0) }
     val worldEditorState = rememberWorldEditorState()
+    val worldToolbar = rememberToolbarState(worldEditorState.dragController)
     val logicEditorState = rememberLogicEditorState()
     val player = remember(playSession) { Player(game) }
     val pagerState = rememberPagerState(initialPage = GameEditorPage.World.ordinal) {
@@ -149,8 +152,9 @@ fun BoxWithConstraintsScope.GameEditor(
         }
         when (toolbarPage) {
             GameEditorPage.World, GameEditorPage.Objects -> this@GameEditor.WorldEditToolbar(
-                dragTarget = worldEditorState.dragController,
+                toolbar = worldToolbar,
                 willBeDeleted = worldEditorState.mutableWillBeDeleted,
+                onionSkin = worldEditorState.onionSkin,
                 world = game.world,
                 library = Library(
                     global = GlobalObjects,
@@ -183,6 +187,12 @@ fun BoxWithConstraintsScope.GameEditor(
 
             GameEditorPage.Play, GameEditorPage.Publish -> this@GameEditor.HiddenToolbar()
         }
+        this@GameEditor.OnionSkinSlot(
+            toolbar = worldToolbar,
+            world = game.world,
+            onionSkin = worldEditorState.onionSkin,
+            available = toolbarPage == GameEditorPage.World || toolbarPage == GameEditorPage.Objects,
+        )
     }
 }
 

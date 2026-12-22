@@ -119,7 +119,7 @@ private fun ObjectOrderCard(
     }
 }
 
-private fun DrawScope.drawSpriteFit(sprite: Sprite) {
+internal fun DrawScope.drawSpriteFit(sprite: Sprite) {
     val scale = min(
         size.width / sprite.width,
         size.height / sprite.height,

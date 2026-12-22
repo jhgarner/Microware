@@ -17,32 +17,35 @@ import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
+import com.example.microware.game.sprite.Sprite
 import com.example.microware.library.Library
 import com.example.microware.library.libraryHandle
 import com.example.microware.ui.components.Handle
 import com.example.microware.ui.components.HandleSlot
 import com.example.microware.ui.components.Toolbar
-import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.ToolbarState
 import com.example.microware.ui.components.trashHandle
 import com.example.microware.ui.gestures.DragSource
-import com.example.microware.ui.gestures.DragTarget
+import com.example.microware.util.latest
+import com.example.microware.util.modify
 import com.example.microware.util.ownOrCopy
 
 private object ObjectTrashGridSource
 
 @Composable
 fun BoxWithConstraintsScope.WorldEditToolbar(
-    dragTarget: DragTarget<Obj>,
+    toolbar: ToolbarState<Obj>,
     dragSource: DragSource<Obj>?,
     world: World,
     library: Library<Obj>,
     handler: (WorldEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
+    onionSkin: MutableState<Obj?>,
 ) {
-    val toolbar = rememberToolbarState(dragTarget)
     var editing by remember { mutableStateOf(Obj(20, 20)) }
     fun edit(obj: Obj) {
         editing = obj
+        onionSkin.modify { it?.let(world.objects::latest) }
         toolbar.open(HandleSlot.Middle)
     }
 
@@ -57,7 +60,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
             ObjectTable(
                 items = garbage,
                 dragSource = source,
-                dragTarget = dragTarget,
+                dragTarget = toolbar.drag,
                 sourceId = ObjectTrashGridSource,
             )
         },
@@ -66,7 +69,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
             onDrop = { edit(world.objects.ownOrCopy(it.item)) },
         ) {
             EditorDrawer {
-                ObjectEditor(world, editing) { changed ->
+                ObjectEditor(world, editing, onionSkin.value?.sprite) { changed ->
                     editing = changed
                     handler { it.upsertObject(changed) }
                 }
@@ -76,9 +79,9 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
     )
 }
 
-/** Paints, places and tags [obj], handing every change to [save]. */
+/** Paints, places and tags [obj] over an [onionSkin], handing every change to [save]. */
 @Composable
-private fun ObjectEditor(world: World, obj: Obj, save: (Obj) -> Unit) = EditableCanvas(
+private fun ObjectEditor(world: World, obj: Obj, onionSkin: Sprite?, save: (Obj) -> Unit) = EditableCanvas(
     sprite = obj.sprite,
     commit = { save(obj.copy(sprite = it)) },
     resize = { resizedSprite, offset ->
@@ -100,4 +103,5 @@ private fun ObjectEditor(world: World, obj: Obj, save: (Obj) -> Unit) = Editable
     },
     editorKey = obj.id,
     spriteOffset = obj.offset,
+    onionSkin = onionSkin,
 )

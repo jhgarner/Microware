@@ -29,6 +29,7 @@ import com.example.microware.library.GlobalShelf
 import com.example.microware.library.Library
 import com.example.microware.ui.components.DrawerLayer
 import com.example.microware.ui.components.LocalDrawerLayer
+import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.Press
 import com.example.microware.ui.layout.Insets
@@ -70,12 +71,13 @@ class EditDroppedItemTest {
 
     private fun openWorldEditor() = setEditorContent {
         WorldEditToolbar(
-            dragTarget = objects,
+            toolbar = rememberToolbarState(objects),
             dragSource = objects,
             world = world.value,
             library = Library(GlobalShelf({ listOf() }, {}), ObjectLook),
             handler = { world.value = it.modifyWorld(world.value) },
             willBeDeleted = willBeDeleted,
+            onionSkin = mutableStateOf(null),
         )
     }
 

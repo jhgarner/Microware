@@ -86,7 +86,8 @@ private fun cellsBetween(start: Cell, end: Cell): List<Cell> {
 
 /**
  * Edits [sprite] with the chosen [tools]. [resize] is asked to put a resized sprite at a new offset,
- * and answers with the offset it ended up at.
+ * and answers with the offset it ended up at. An [onionSkin] shows faintly behind the sprite, to
+ * draw against.
  */
 @Composable
 fun EditableCanvas(
@@ -96,6 +97,7 @@ fun EditableCanvas(
     modifier: Modifier = Modifier,
     editorKey: Any = Unit,
     spriteOffset: Offset = Offset.Zero,
+    onionSkin: Sprite? = null,
     tools: List<SpriteEditorTool> = SpriteEditorTool.entries,
     trailingControls: @Composable () -> Unit = {},
     positionEditor: @Composable () -> Unit,
@@ -158,6 +160,7 @@ fun EditableCanvas(
                     selectedColor = selectedColor,
                     brush = brush,
                     sprite = sprite,
+                    onionSkin = onionSkin,
                     draft = draft,
                     boundsState = boundsState,
                     panState = panState,
@@ -234,6 +237,7 @@ private fun Content(
     selectedColor: Palette,
     brush: PixelBrush,
     sprite: Sprite,
+    onionSkin: Sprite?,
     draft: MutableSpriteDraft,
     boundsState: MutableState<SpriteBounds>,
     panState: MutableState<Offset>,
@@ -253,6 +257,9 @@ private fun Content(
             sprite = sprite,
             cropToSprite = selectedTool != SpriteEditorTool.Resize,
         )
+        onionSkin?.let {
+            OnionSkinCanvas(onionSkin = it, sprite = sprite, pan = panState.value, zoom = zoomState.value)
+        }
         when (selectedTool) {
             SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> SpriteCanvas(
                 selectedTool = selectedTool,

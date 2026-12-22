@@ -3,6 +3,7 @@ package com.example.microware.ui.components
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.example.microware.ui.layout.Insets
 import com.example.microware.ui.layout.LocalToolbarSide
 import com.example.microware.ui.layout.ToolbarSide
@@ -57,6 +58,20 @@ internal class ToolbarFrame(
         }
         return if (reflected) edge.reflected() else edge
     }
+
+    /** A box right after the middle handle, showing [size] clear of the insets and running [past] the edge. */
+    fun afterMiddleHandle(handleSize: Float, size: Size, past: Float): Rect {
+        val start = (width + handleSize) / 2
+        return Rect(start, height - bottom - size.height, start + size.width, height + past)
+    }
+
+    /** [rect] slid from the toolbar's edge along with the middle handle, to stand on its open drawer. */
+    fun onOpenDrawer(rect: Rect, handleSize: Float) =
+        rect.translate(0f, top + handleSize - (height - bottom))
+
+    /** [rect] slid out of sight just behind the middle handle's open drawer. */
+    fun behindOpenDrawer(rect: Rect, handleSize: Float) =
+        rect.translate(0f, top + handleSize + shadowRoom - rect.top)
 
     /** The inset on the far side of the screen from [slot]'s edge. */
     fun farInset(slot: HandleSlot) = when (slot) {

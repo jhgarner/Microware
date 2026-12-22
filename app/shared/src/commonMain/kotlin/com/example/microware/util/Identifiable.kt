@@ -35,3 +35,6 @@ fun <T : Identifiable<T>> PersistentList<T>.upserting(item: T): PersistentList<T
         adding(item)
     }
 }
+
+/** This list's version of [item], or [item] as it was if the list no longer has it. */
+fun <T : Identifiable<T>> List<T>.latest(item: T): T = byId(item.id) ?: item

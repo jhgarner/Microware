@@ -41,6 +41,7 @@ import kotlin.math.roundToInt
 internal class WorldEditorState {
     val dragController = DragController<Obj>()
     val mutableWillBeDeleted = mutableStateOf(false)
+    val onionSkin = mutableStateOf<Obj?>(null)
 }
 
 @Composable
