@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.example.microware.game.sprite.Sprite
 
@@ -23,8 +24,17 @@ sealed interface Cue {
         val tools: Set<Landmark>,
     ) : Cue
 
-    data class Slide(override val start: Landmark) : Cue
-    data class Drag(override val start: Landmark, val end: Landmark) : Cue {
+
+    /** Drags along a slider to this [fraction] of its width. */
+    data class Slide(override val start: Landmark, val fraction: Float) : Cue
+
+
+    /** Drags to the [end], and [holds] there instead of letting go if that makes something happen. */
+    data class Drag(
+        override val start: Landmark,
+        val end: Landmark,
+        val holds: Boolean = false,
+    ) : Cue {
         override val landmarks = setOf(start, end)
     }
 
@@ -44,7 +54,9 @@ data class Step(
     val free: Set<Landmark> = emptySet(),
     val sketch: Sprite? = null,
     val dropArea: Rect? = null,
-)
+) {
+    fun leadsTo(landmark: Landmark): Boolean = route.any { landmark in it.landmarks }
+}
 
 internal data class Place(val surface: GuideSurfaceState, val bounds: Rect, val owner: Any)
 
@@ -82,11 +94,19 @@ class Guide(nextStep: () -> Step) {
     internal fun boundsOf(landmark: Landmark, surface: GuideSurfaceState): Rect? =
         placeOf(landmark)?.takeIf { it.surface === surface }?.bounds
 
+    /** The cue to follow now, if it begins at this [position]. */
+    internal fun cueAt(position: Offset, surface: GuideSurfaceState): Cue? =
+        cue?.takeIf { boundsOf(it.start, surface)?.contains(position) == true }
+
     internal fun usableIn(surface: GuideSurfaceState): List<Rect> =
         usable.mapNotNull { boundsOf(it, surface) }
 
+    /** The library's drawer lies over the world until something is dragged out of it. */
+    private val covered: Set<Landmark>
+        get() = if (Landmark.CloseLibrary in places) setOf(Landmark.DropArea) else emptySet()
+
     internal fun litIn(surface: GuideSurfaceState): List<Rect> =
-        (usable + cue?.landmarks.orEmpty()).mapNotNull { boundsOf(it, surface) }
+        (usable + cue?.landmarks.orEmpty() - covered).mapNotNull { boundsOf(it, surface) }
 }
 
 val LocalGuide = staticCompositionLocalOf<Guide?> { null }

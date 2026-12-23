@@ -10,6 +10,7 @@ import com.example.microware.editor.logic.ActionChoice
 import com.example.microware.editor.sprite.SpriteEditorTool
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Trigger
+import com.example.microware.ui.components.GridPageDirection
 import com.example.microware.util.Id
 import kotlin.reflect.KClass
 
@@ -22,6 +23,8 @@ sealed interface Landmark {
     data class EditorTab(val page: GameEditorPage) : Landmark
     data object OpenEditor : Landmark
     data object CloseEditor : Landmark
+    data object OpenLibrary : Landmark
+    data object CloseLibrary : Landmark
 
     data class DrawingCanvas(val isBlank: Boolean) : Landmark
     data class DrawingTool(val tool: SpriteEditorTool) : Landmark
@@ -32,6 +35,9 @@ sealed interface Landmark {
     /** An object in the world, or an item in a grid. */
     data class Item(val id: Id) : Landmark
     data object DropArea : Landmark
+
+    /** Turns to another page of a grid, also when something is held over it. */
+    data class PageButton(val direction: GridPageDirection) : Landmark
 
     /** The button for a [kind] of trigger, in the editor of a logic that has none yet. */
     data class NewTrigger(val kind: KClass<out Trigger>) : Landmark

@@ -1,13 +1,19 @@
 package com.example.microware.mission
 
 import com.example.microware.game.model.Game
+import com.example.microware.game.model.World
 import com.example.microware.guide.Landmark
 import com.example.microware.guide.Step
+import com.example.microware.util.byId
+import kotlinx.collections.immutable.toPersistentList
 
 /** Something the player adds to a mission's game, or changes in it. */
 internal sealed interface MissionPart {
-    /** What is left to do for this part given everything the player has [made] or changed, or null once it is finished. */
-    fun nextStep(made: Game): Step?
+    /**
+     * What is left to do for this part of the [game], in which the player has [made] or changed this
+     * much, or null once it is finished.
+     */
+    fun nextStep(made: Game, game: Game): Step?
 
     /** What can still be adjusted once this part is finished, until moving on from it. */
     val adjustable: Set<Landmark> get() = emptySet()
@@ -32,10 +38,19 @@ class Mission internal constructor(
 
     fun nextStep(game: Game): Step {
         val made = game.without(start)
-        val finished = parts.takeWhile { it.nextStep(made) == null }
-        val step = parts.getOrNull(finished.size)?.nextStep(made) ?: PlayStep
+        val finished = parts.takeWhile { it.nextStep(made, game) == null }
+        val step = parts.getOrNull(finished.size)?.nextStep(made, game) ?: PlayStep
         return step.copy(free = step.free + finished.lastOrNull()?.adjustable.orEmpty())
     }
+
+    /** [game] with everything it started with back in place, in case a drag ended up moving it. */
+    fun settled(game: Game): Game = game.copy(
+        world = World(
+            game.world.objects
+                .map { obj -> start.world.objects.byId(obj.id)?.let { obj.copy(offset = it.offset) } ?: obj }
+                .toPersistentList(),
+        ),
+    )
 }
 
 /** What is new here or no longer the same as in [other]. */
@@ -44,4 +59,4 @@ private fun Game.without(other: Game) = copy(
     logics = logics.removeAll { it in other.logics },
 )
 
-val Missions = listOf(MoveToMission, ArrowMission)
+val Missions = listOf(MoveToMission, ArrowMission, HideMission)

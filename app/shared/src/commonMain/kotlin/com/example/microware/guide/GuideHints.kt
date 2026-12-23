@@ -67,19 +67,18 @@ internal fun DrawScope.drawTapHint(target: Rect, t: Float) {
     }
 }
 
-internal fun DrawScope.drawDragHint(from: Offset, to: Offset, t: Float) {
-    val travelled = EaseInOut.transform(((t - .2f) / .6f).coerceIn(0f, 1f))
-    drawHand(lerp(from, to, travelled), pressed = t in .15f..<.85f)
-}
-
-/** Slides a finger rightward along the [target]. */
-internal fun DrawScope.drawSlideHint(target: Rect, t: Float) {
-    drawDragHint(from = target.slideStart, to = target.slideEnd, t)
+/** Drags a finger over, and lingers at the end if it [holds]. */
+internal fun DrawScope.drawDragHint(from: Offset, to: Offset, t: Float, holds: Boolean = false) {
+    val travelTime = if (holds) .3f else .6f
+    val travelled = EaseInOut.transform(((t - .2f) / travelTime).coerceIn(0f, 1f))
+    val release = if (holds) 1f else .85f
+    drawHand(lerp(from, to, travelled), pressed = t in .15f..<release)
 }
 
 /** A slider's track runs low within it, beneath the buttons that zoom in and out. */
-internal val Rect.slideStart get() = Offset(left + width * .3f, top + height * .75f)
-internal val Rect.slideEnd get() = Offset(left + width * .6f, top + height * .75f)
+internal fun Rect.alongSlider(fraction: Float) = Offset(left + width * fraction, top + height * .75f)
+
+internal const val SlideStart = .3f
 
 internal fun DrawScope.drawScribbleHint(target: Rect, t: Float) {
     val angle = t * 2 * PI.toFloat()

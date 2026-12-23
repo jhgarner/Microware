@@ -1,0 +1,47 @@
+package com.example.microware.mission
+
+import androidx.compose.ui.geometry.Rect
+import com.example.microware.game.model.Game
+import com.example.microware.game.model.LogicTag
+import com.example.microware.game.model.Obj
+import com.example.microware.guide.Cue
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.Step
+
+/**
+ * A copy of the [original] to make by way of the library. It is centered in [area], and its own
+ * [tag] takes the place of the one it was kept with.
+ */
+internal class CopyPlan(
+    private val original: ObjectPlan,
+    val tag: LogicTag,
+    private val area: Rect,
+) : MissionPart {
+    override fun addTo(game: Game) =
+        game.copy(world = game.world.addObject(original.sketch.centeredIn(area, tag)))
+
+    override fun nextStep(made: Game, game: Game): Step? {
+        val originals = made.world.objects.filter { original.tag in it.tags }
+        val copy = made.world.objects.find { tag in it.tags } ?: originals.getOrNull(1)
+        val kept = made.library.objects.firstOrNull()
+        return when {
+            copy == null -> if (kept == null) keep(originals.first()) else takeOut(kept)
+            copy.center !in area -> Step(copy.dragTo(Landmark.DropArea), dropArea = area)
+            tag !in copy.tags -> Step(copy.tagWith(tag))
+            original.tag in copy.tags -> Step(copy.tagWith(original.tag))
+            else -> null
+        }
+    }
+
+    private fun keep(original: Obj) = Step(original.dragTo(Landmark.OpenLibrary))
+
+    private fun takeOut(kept: Obj) = Step(
+        route = listOf(
+            Cue.Drag(Landmark.Item(kept.id), Landmark.DropArea),
+            Cue.Tap(Landmark.CloseEditor),
+            GoToWorld,
+            Cue.Tap(Landmark.OpenLibrary),
+        ),
+        dropArea = area,
+    )
+}

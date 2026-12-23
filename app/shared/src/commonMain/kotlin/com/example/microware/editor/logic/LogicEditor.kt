@@ -1,6 +1,7 @@
 package com.example.microware.editor.logic
 
 import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
 import com.example.microware.guide.landmark
 import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.AnimatedVisibility
@@ -23,7 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -286,6 +289,7 @@ internal fun LogicBuilder(
                     Canvas(Modifier.fillMaxWidth().height(24.dp)) { drawDownArrowIcon() }
 
                     LazyColumn(
+                        state = rememberGuidedListState(actions.size),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -356,6 +360,16 @@ internal fun LogicBuilder(
             }
         }
     }
+}
+
+/** Scrolls to the buttons after the last action whenever a guide leads there, and back up afterwards. */
+@Composable
+private fun rememberGuidedListState(actionCount: Int): LazyListState {
+    val state = rememberLazyListState()
+    val guide = LocalGuide.current ?: return state
+    val isAdding = ActionChoice.entries.any { guide.step.leadsTo(Landmark.AddAction(it)) }
+    LaunchedEffect(isAdding, actionCount) { state.animateScrollToItem(if (isAdding) actionCount else 0) }
+    return state
 }
 
 @Composable

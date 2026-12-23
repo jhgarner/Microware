@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.ui.icons.drawGridNavigationArrow
 
-internal enum class GridPageDirection(val pageDelta: Int) {
+enum class GridPageDirection(val pageDelta: Int) {
     Previous(-1),
     Next(1),
 }

@@ -16,13 +16,9 @@ import com.example.microware.guide.Step
 internal class ObjectPlan(val tag: LogicTag, val sketch: Sprite, val area: Rect) : MissionPart {
     override fun addTo(game: Game) = game.copy(world = game.world.addObject(asDrawn()))
 
-    private fun asDrawn() = Obj(
-        offset = area.center - Offset(sketch.width / 2f, sketch.height / 2f),
-        sprite = sketch,
-        tags = setOf(tag),
-    )
+    private fun asDrawn() = sketch.centeredIn(area, tag)
 
-    override fun nextStep(made: Game): Step? {
+    override fun nextStep(made: Game, game: Game): Step? {
         val drawn = made.world.objects.filterNot { it.sprite.isFullyTransparent() }
         val obj = drawn.find { tag in it.tags } ?: drawn.find { it.tags.isEmpty() }
         return when {
@@ -50,11 +46,7 @@ internal class ObjectPlan(val tag: LogicTag, val sketch: Sprite, val area: Rect)
     )
 
     private fun place(obj: Obj) = Step(
-        route = listOf(
-            Cue.Tap(Landmark.CloseEditor),
-            GoToWorld,
-            Cue.Drag(Landmark.Item(obj.id), Landmark.DropArea),
-        ),
+        route = obj.dragTo(Landmark.DropArea),
         free = DrawingTools,
         sketch = sketch,
         dropArea = area,
@@ -75,7 +67,7 @@ internal class ObjectPlan(val tag: LogicTag, val sketch: Sprite, val area: Rect)
     }
 }
 
-private val GoToWorld = Cue.Tap(Landmark.EditorTab(GameEditorPage.World))
+internal val GoToWorld = Cue.Tap(Landmark.EditorTab(GameEditorPage.World))
 
 /** Picks [tag] in this object's editor, which is opened by dropping the object on the handle. */
 internal fun Obj.tagWith(tag: LogicTag): List<Cue> = listOf(
@@ -85,4 +77,17 @@ internal fun Obj.tagWith(tag: LogicTag): List<Cue> = listOf(
     Cue.Drag(Landmark.Item(id), Landmark.OpenEditor),
 )
 
-private val Obj.center: Offset get() = offset + Offset(sprite.width / 2f, sprite.height / 2f)
+/** Drops this object somewhere, once any editor has been closed. */
+internal fun Obj.dragTo(landmark: Landmark): List<Cue> = listOf(
+    Cue.Tap(Landmark.CloseEditor),
+    GoToWorld,
+    Cue.Drag(Landmark.Item(id), landmark),
+)
+
+internal fun Sprite.centeredIn(area: Rect, tag: LogicTag) = Obj(
+    offset = area.center - Offset(width / 2f, height / 2f),
+    sprite = this,
+    tags = setOf(tag),
+)
+
+internal val Obj.center: Offset get() = offset + Offset(sprite.width / 2f, sprite.height / 2f)

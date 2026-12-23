@@ -69,18 +69,18 @@ private val Meadow = Obj(
 
 private val DriftAcross = RulePlan(
     trigger = Trigger.Start,
-    action = Action.Move(TagFilter(Target.tag), Direction.E, speed = 50),
+    actions = listOf(Action.Move(TagFilter(Target.tag), Direction.E, speed = 50)),
 )
 
 private val Shoot = RulePlan(
     trigger = Trigger.Release(TagFilter(TagBow.tag)),
-    action = Action.Move(TagFilter(Arrow.tag), Direction.N, speed = 300),
+    actions = listOf(Action.Move(TagFilter(Arrow.tag), Direction.N, speed = 300)),
     minSpeed = 200,
 )
 
 private val HitTarget = RulePlan(
     trigger = Trigger.Collision(TagFilter(Arrow.tag), TagFilter(Target.tag)),
-    action = Action.Win,
+    actions = listOf(Action.Win),
 )
 
 /**

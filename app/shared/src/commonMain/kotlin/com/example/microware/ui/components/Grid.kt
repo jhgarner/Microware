@@ -242,7 +242,13 @@ fun <T : Identifiable<T>> Grid(
                     EmptyDesert(visible = items.isEmpty())
 
                     if (offer != null && showsGhost) {
-                        GridCell(Modifier.followPointer(offer).size(cellSize).alpha(ghostAlpha)) {
+                        val leftBehind = visibleItems.none { it.id == offer.item.id }
+                        GridCell(
+                            Modifier.followPointer(offer)
+                                .size(cellSize)
+                                .alpha(ghostAlpha)
+                                .landmark(Landmark.Item(offer.item.id).takeIf { leftBehind }),
+                        ) {
                             preview(offer.item)
                         }
                     }
@@ -261,7 +267,8 @@ fun <T : Identifiable<T>> Grid(
                     onClick = { currentPage = page - 1 },
                     modifier = Modifier.weight(1f)
                         .breadth(GridNavigationHeight)
-                        .onGloballyPositioned { previousButtonBounds = it.boundsInWindow() },
+                        .onGloballyPositioned { previousButtonBounds = it.boundsInWindow() }
+                        .landmark(Landmark.PageButton(GridPageDirection.Previous).takeIf { canGoToPreviousPage }),
                 )
                 GridNavigationButton(
                     direction = GridPageDirection.Next,
@@ -274,7 +281,8 @@ fun <T : Identifiable<T>> Grid(
                     onClick = { currentPage = page + 1 },
                     modifier = Modifier.weight(1f)
                         .breadth(GridNavigationHeight)
-                        .onGloballyPositioned { nextButtonBounds = it.boundsInWindow() },
+                        .onGloballyPositioned { nextButtonBounds = it.boundsInWindow() }
+                        .landmark(Landmark.PageButton(GridPageDirection.Next).takeIf { canGoToNextPage }),
                 )
             }
         }

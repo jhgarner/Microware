@@ -1,6 +1,8 @@
 package com.example.microware.editor.world
 
+import com.example.microware.guide.Landmark
 import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -122,18 +124,21 @@ internal fun WorldEditorContent(
                         opacity = if (offer?.obj?.id == obj.id && state.mutableWillBeDeleted.value) .5f else 1f,
                         from = world,
                         dragController = state.dragController,
+                        modifier = Modifier.landmark(Landmark.Item(obj.id)),
                     )
                 }
 
                 LocalGuide.current?.step?.dropArea?.let { DropArea(it, origin, scale) }
 
                 offer?.let {
+                    val isNew = it.from !is World
                     WorldSprite(
                         obj = it.placedObj(),
                         origin = origin,
                         scale = scale,
                         from = Unit,
                         opacity = 0.5f,
+                        modifier = Modifier.landmark(Landmark.Item(it.obj.id).takeIf { isNew }),
                     )
                 }
             }

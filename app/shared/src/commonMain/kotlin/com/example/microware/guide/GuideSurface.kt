@@ -32,11 +32,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import kotlinx.coroutines.launch
 
+/** A touch in progress that the guide let through, and the cue it [follows], if any. */
+internal class GuidedTouch(val follows: Cue?)
+
 internal class GuideSurfaceState {
     lateinit var coordinates: LayoutCoordinates
 
-    /** Where the touch in progress began, if the guide let it through. */
-    var touchStart by mutableStateOf<Offset?>(null)
+    var touch by mutableStateOf<GuidedTouch?>(null)
 
     fun boundsOf(layout: LayoutCoordinates): Rect = coordinates.localBoundingBoxOf(layout)
 }
@@ -74,16 +76,16 @@ fun GuideSurface(content: @Composable () -> Unit) {
 private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Float, modifier: Modifier) {
     val cue = guide.cue
     val target = cue?.let { guide.boundsOf(it.start, surface) }
-    val following = surface.touchStart?.let { target?.contains(it) } == true
-    val dimness by animateFloatAsState(if (following && cue is Cue.Drag) DimnessWhileDragging else Dimness)
+    val touch = surface.touch
+    val dragging = touch?.follows is Cue.Drag && cue is Cue.Drag
+    val dimness by animateFloatAsState(if (dragging) DimnessWhileDragging else Dimness)
     Canvas(modifier) { drawDimness(dimness, guide.litIn(surface)) }
 
     if (target == null || cue is Cue.Play) return
     val focus by animateRectAsState(target, spring(stiffness = Spring.StiffnessMediumLow))
     Canvas(modifier) { drawFocus(focus, nudge()) }
 
-    if (following) return
-    val end = (cue as? Cue.Drag)?.let { guide.boundsOf(it.end, surface) }
+    if (touch?.follows == cue) return
     key(cue) {
         val time by rememberInfiniteTransition().animateFloat(
             initialValue = 0f,
@@ -92,9 +94,11 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
         )
         Canvas(modifier) {
             when {
-                end != null -> drawDragHint(from = target.center, to = end.center, time)
+                cue is Cue.Drag -> guide.boundsOf(cue.end, surface)?.let { end ->
+                    drawDragHint(from = target.center, to = end.center, time, cue.holds)
+                }
                 cue is Cue.Scribble -> drawScribbleHint(target, time)
-                cue is Cue.Slide -> drawSlideHint(target, time)
+                cue is Cue.Slide -> drawDragHint(target.alongSlider(SlideStart), target.alongSlider(cue.fraction), time)
                 else -> drawTapHint(target, time)
             }
         }
@@ -119,13 +123,13 @@ private fun Modifier.holdingBackTouches(guide: Guide, surface: GuideSurfaceState
                         if (isRefused(change.position)) {
                             refused += change.id
                             onRefused()
-                        } else if (surface.touchStart == null) {
-                            surface.touchStart = change.position
+                        } else if (surface.touch == null) {
+                            surface.touch = GuidedTouch(guide.cueAt(change.position, surface))
                         }
                     }
                     if (change.id in refused) change.consume()
                 }
-                if (changes.none { it.pressed && it.id !in refused }) surface.touchStart = null
+                if (changes.none { it.pressed && it.id !in refused }) surface.touch = null
                 refused -= changes.filterNot { it.pressed }.map { it.id }
             }
         }

@@ -66,8 +66,8 @@ fun <T> rememberToolbarState(drag: DragTarget<T>): ToolbarState<T> {
 
 /**
  * The trash, editor and library handles along the toolbar, with their drawers. One drawer opens
- * at a time, and the other handles hide until it closes. Going back closes it. A guide only ever
- * leads to the editor, so the others stay hidden while there is one.
+ * at a time, and the other handles hide until it closes. Going back closes it. While there is a
+ * guide, the trash stays hidden, and so does the library until the guide leads there.
  */
 @Composable
 fun <T> BoxWithConstraintsScope.Toolbar(
@@ -78,10 +78,10 @@ fun <T> BoxWithConstraintsScope.Toolbar(
 ) {
     SystemBackHandler(enabled = state.open != null, onBack = state::close)
     Scrim(visible = state.open != null)
-    val guided = LocalGuide.current != null
-    ToolbarHandle(state, HandleSlot.Start, trash.takeUnless { guided })
+    val guide = LocalGuide.current
+    ToolbarHandle(state, HandleSlot.Start, trash.takeIf { guide == null })
     ToolbarHandle(state, HandleSlot.Middle, editor)
-    ToolbarHandle(state, HandleSlot.End, library.takeUnless { guided })
+    ToolbarHandle(state, HandleSlot.End, library.takeIf { guide == null || guide.step.leadsTo(Landmark.OpenLibrary) })
 }
 
 /** Padding that keeps content clear of the toolbar's handles, on whichever side the toolbar is. */
@@ -134,7 +134,7 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
         state = state,
         highlight = hovered,
         floating = slot == HandleSlot.Middle && handle?.drawer == null,
-        modifier = Modifier.landmark(state.landmark.takeIf { slot == HandleSlot.Middle }).then(drop?.let {
+        modifier = Modifier.landmark(state.landmark(slot)).then(drop?.let {
             Modifier.dropTarget(
                 dragController = toolbar.drag,
                 onEnter = { hover(true) },
@@ -146,12 +146,19 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
     )
 }
 
-private val HandleState.landmark: Landmark?
-    get() = when (this) {
-        HandleState.Gone -> null
-        is HandleState.Resting, HandleState.Receiving -> Landmark.OpenEditor
-        is HandleState.Open -> Landmark.CloseEditor
+private fun HandleState.landmark(slot: HandleSlot): Landmark? = when (this) {
+    HandleState.Gone -> null
+    is HandleState.Resting, HandleState.Receiving -> when (slot) {
+        HandleSlot.Start -> null
+        HandleSlot.Middle -> Landmark.OpenEditor
+        HandleSlot.End -> Landmark.OpenLibrary
     }
+    is HandleState.Open -> when (slot) {
+        HandleSlot.Start -> null
+        HandleSlot.Middle -> Landmark.CloseEditor
+        HandleSlot.End -> Landmark.CloseLibrary
+    }
+}
 
 private fun HandleSlot.handleType(dragging: Boolean, views: Boolean) = when (this) {
     HandleSlot.Start -> HandleType.Trash

@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
@@ -25,8 +26,8 @@ import com.example.microware.game.runtime.GameResult
 import com.example.microware.game.runtime.Player
 import com.example.microware.guide.Cue
 import com.example.microware.guide.Landmark
-import com.example.microware.guide.slideEnd
-import com.example.microware.guide.slideStart
+import com.example.microware.guide.SlideStart
+import com.example.microware.guide.alongSlider
 import com.example.microware.ui.components.DrawerLayer
 import com.example.microware.ui.components.LocalDrawerLayer
 import com.example.microware.ui.layout.Insets
@@ -34,6 +35,7 @@ import com.example.microware.ui.layout.LocalInsets
 import com.example.microware.ui.layout.LocalToolbarSide
 import com.example.microware.ui.layout.ToolbarSide
 import io.github.takahirom.roborazzi.captureRoboImage
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.junit.Rule
@@ -102,15 +104,41 @@ class EveryMissionTest(private val case: Case) {
 
     private fun follow(cue: Cue) {
         val start = boundsOf(cue.start)
-        touch {
-            when (cue) {
-                is Cue.Tap -> click(start.center)
-                is Cue.Scribble -> swipe(start.center, start.center + Offset(40f, 20f))
-                is Cue.Slide -> swipe(start.slideStart, start.slideEnd)
-                is Cue.Drag -> swipe(start.center, boundsOf(cue.end).center)
-                is Cue.Play -> fail("Nothing asked to play yet")
-            }
+        when (cue) {
+            is Cue.Tap -> touch { click(start.center) }
+            is Cue.Scribble -> touch { swipe(start.center, start.center + Offset(40f, 20f)) }
+            is Cue.Slide -> touch { swipe(start.alongSlider(SlideStart), start.alongSlider(cue.fraction)) }
+            is Cue.Drag -> drag(cue)
+            is Cue.Play -> fail("Nothing asked to play yet")
         }
+    }
+
+    /** Drags to where the guide leads, which it has to stick to along the way. */
+    private fun drag(cue: Cue.Drag) {
+        val start = boundsOf(cue.start).center
+        val end = boundsOf(cue.end).center
+        touch {
+            down(start)
+            moveTo(lerp(start, end, .25f))
+        }
+        composeRule.waitForIdle()
+        assertEquals(cue, build.guide.cue, "the guide changed its mind")
+        touch {
+            moveTo(lerp(start, end, .5f))
+            moveTo(end)
+        }
+        composeRule.waitForIdle()
+        if (cue.holds) dropWhereHoldingLed()
+        touch { up() }
+    }
+
+    private fun dropWhereHoldingLed() {
+        composeRule.onAllNodes(isRoot()).onLast()
+            .captureRoboImage("build/outputs/roborazzi/missions/${case}_held.png")
+        val next = build.guide.cue as? Cue.Drag ?: fail("Holding led to ${build.guide.cue}")
+        val destination = boundsOf(next.end).center
+        touch { moveTo(destination) }
+        composeRule.waitForIdle()
     }
 
     /** Players can overdo it, which must not leave them with a game that cannot be won. */
@@ -118,7 +146,7 @@ class EveryMissionTest(private val case: Case) {
         val isAllowed = Landmark.SpeedSlider in build.guide.step.free
         if (isAllowed && build.guide.placeOf(Landmark.SpeedSlider) != null) {
             val slider = boundsOf(Landmark.SpeedSlider)
-            touch { swipe(slider.slideEnd, slider.centerRight) }
+            touch { swipe(slider.alongSlider(.6f), slider.centerRight) }
         }
     }
 
@@ -133,12 +161,11 @@ class EveryMissionTest(private val case: Case) {
 
     /** Tries one tap on one object at a time, and asks for half a second in which the right one wins. */
     private fun assertWinnable(game: Game) {
-        val chances = game.world.objects.maxOf { obj ->
-            val middle = obj.offset + Offset(obj.sprite.width / 2f, obj.sprite.height / 2f)
+        val chances = game.world.objects.indices.maxOf { index ->
             (0L..2_900L step 100L).count { time ->
                 Player(game).run {
                     step(time)
-                    press(middle)
+                    press(objects[index].rect().center)
                     release()
                     step(3_000L)
                     result == GameResult.Won

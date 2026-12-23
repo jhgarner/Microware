@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.microware.editor.GameEditor
+import com.example.microware.game.events.GameEvents
 import com.example.microware.game.model.Game
 import com.example.microware.game.runtime.GameResult
 import com.example.microware.guide.Guide
@@ -57,9 +58,14 @@ internal fun MissionScreen(
 
 /** A mission's game as the player builds it, and the guide that follows along. */
 @Stable
-internal class MissionBuild(mission: Mission) {
+internal class MissionBuild(private val mission: Mission) {
     var game by mutableStateOf(mission.start)
+        private set
     val guide = Guide { mission.nextStep(game) }
+
+    fun change(event: GameEvents) {
+        game = mission.settled(event.modifyGame(game))
+    }
 }
 
 /** The ordinary game editor, with a guide leading through the mission. */
@@ -70,7 +76,7 @@ internal fun GuidedEditor(build: MissionBuild, onWin: (Game) -> Unit, onExit: ()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 GameEditor(
                     game = build.game,
-                    handler = { build.game = it.modifyGame(build.game) },
+                    handler = build::change,
                     onBack = onExit,
                     publish = null,
                     onPlayed = { if (it == GameResult.Won) onWin(build.game) },

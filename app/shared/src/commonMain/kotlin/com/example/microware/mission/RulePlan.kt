@@ -14,32 +14,37 @@ import com.example.microware.guide.Landmark
 import com.example.microware.guide.Step
 
 /**
- * A logic to make: [trigger] running [action]. Given a [minSpeed], the player picks any speed from
+ * A logic to make: [trigger] running [actions]. Given a [minSpeed], the player picks any speed from
  * there up, so the game has to work at all of them. Otherwise the speed is left as it starts out.
- * Its selectors must be tags. The rules of a mission are told apart by their triggers, so no two
- * can share the same one.
+ * Its selectors must be tags, and only one of its actions can move something. The rules of a mission
+ * are told apart by their triggers, so no two can share the same one.
  */
 internal class RulePlan(
     private val trigger: Trigger,
-    private val action: Action,
+    private val actions: List<Action>,
     private val minSpeed: Int? = null,
 ) : MissionPart {
     override val adjustable = setOfNotNull(Landmark.SpeedSlider.takeIf { minSpeed != null })
 
-    override fun addTo(game: Game) = game.copy(logics = game.logics.adding(Logic(trigger, listOf(action))))
+    override fun addTo(game: Game) = game.copy(logics = game.logics.adding(Logic(trigger, actions)))
 
-    override fun nextStep(made: Game): Step? {
+    override fun nextStep(made: Game, game: Game): Step? {
         val logic = made.logics.filter { trigger.continues(it.trigger) }.maxByOrNull { it.trigger.tagCount }
             ?: return chooseTrigger()
-        logic.chooseTag(logic.trigger.tagPickers, trigger.tagPickers)?.let { return it }
+        return logic.chooseTag(logic.trigger.tagPickers, trigger.tagPickers)
+            ?: actions.firstNotNullOfOrNull { logic.nextStep(it) }
+    }
 
-        val current = logic.actions.find { it.choice == action.choice }
-            ?: return logic.edit(Cue.Tap(Landmark.AddAction(action.choice)))
-        logic.chooseTag(current.tagPickers, action.tagPickers)?.let { return it }
+    private fun Logic.nextStep(action: Action): Step? {
+        val current = actions.find { it.choice == action.choice }
+            ?: return edit(Cue.Tap(Landmark.AddAction(action.choice)))
+        chooseTag(current.tagPickers, action.tagPickers)?.let { return it }
 
         return when {
-            current.direction != action.direction -> logic.edit(Cue.Tap(Landmark.DirectionButton))
-            minSpeed != null && current.speed < minSpeed -> logic.edit(Cue.Slide(Landmark.SpeedSlider))
+            current.direction != action.direction -> edit(Cue.Tap(Landmark.DirectionButton))
+            minSpeed != null && current.speed < minSpeed ->
+                edit(Cue.Slide(Landmark.SpeedSlider, fraction = if (minSpeed == Instant) .95f else .6f))
+
             else -> null
         }
     }
@@ -54,6 +59,9 @@ internal class RulePlan(
         ),
     )
 }
+
+/** The speed of teleporting, at the very end of the slider. */
+internal const val Instant = Int.MAX_VALUE
 
 private val GoToLogic = Cue.Tap(Landmark.EditorTab(GameEditorPage.Logic))
 
@@ -111,11 +119,11 @@ private val Action.choice: ActionChoice
 
 private val Action.direction get() = (this as? Action.Move)?.target
 
-/** How fast this moves, where instant movements and anything without a speed are as fast as it gets. */
+/** How fast this moves, where anything without a speed is [Instant]. */
 private val Action.speed: Int
     get() = when (this) {
         is Action.Move -> speed
         is Action.MoveTo -> speed
         is Action.MoveWithin -> speed
         Action.Win, Action.Lose -> null
-    } ?: Int.MAX_VALUE
+    } ?: Instant
