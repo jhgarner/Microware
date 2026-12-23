@@ -42,6 +42,8 @@ import com.example.microware.game.sprite.SpriteBounds
 import com.example.microware.game.sprite.scaled
 import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.gestures.racing
 import com.example.microware.ui.gestures.sequence
 import com.example.microware.ui.layout.AlongToolbar
@@ -173,7 +175,7 @@ fun EditableCanvas(
         },
     ) {
         when (selectedTool) {
-            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> AlongToolbar(Modifier.fillBreadth()) {
+            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> AlongToolbar(Modifier.fillBreadth().landmark(Landmark.DrawingOptions)) {
                 if (selectedTool == SpriteEditorTool.Pen) {
                     BrushOptions(brush) { brush = it }
                 }
@@ -219,12 +221,14 @@ fun EditableCanvas(
             tools = tools,
         )
         AlongToolbar(Modifier.fillBreadth()) {
-            SpriteHistoryControls(
-                canUndo = history.canUndo,
-                canRedo = history.canRedo,
-                onUndo = { applyChange(history.undo()) },
-                onRedo = { applyChange(history.redo()) },
-            )
+            Box(Modifier.landmark(Landmark.DrawingHistory)) {
+                SpriteHistoryControls(
+                    canUndo = history.canUndo,
+                    canRedo = history.canRedo,
+                    onUndo = { applyChange(history.undo()) },
+                    onRedo = { applyChange(history.redo()) },
+                )
+            }
             Spacer(Modifier.weight(1f))
             trailingControls()
         }
@@ -249,6 +253,7 @@ private fun Content(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .landmark(Landmark.DrawingCanvas(isBlank = sprite.isFullyTransparent()))
             .onSizeChanged { viewportSizeState.value = it },
     ) {
         BackgroundCanvas(

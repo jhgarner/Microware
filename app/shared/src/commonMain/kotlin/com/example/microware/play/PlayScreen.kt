@@ -1,7 +1,5 @@
 package com.example.microware.play
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,10 +29,8 @@ import com.example.microware.game.runtime.GameResult
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawBackIcon
-import com.example.microware.ui.icons.drawCheckmarkIcon
 import com.example.microware.ui.icons.drawLoseIcon
 import com.example.microware.ui.icons.drawPlayIcon
-import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawTapIcon
 import com.example.microware.ui.icons.drawWinIcon
 import com.example.microware.ui.layout.TowardToolbar
@@ -137,13 +129,6 @@ private fun PauseOverlay(
     onExit: () -> Unit,
     onSaveGame: () -> Unit,
 ) {
-    val saveAnimation = remember { Animatable(0f) }
-    var saved by remember { mutableStateOf(0) }
-    LaunchedEffect(saved) {
-        if (saved == 0) return@LaunchedEffect
-        saveAnimation.snapTo(0f)
-        saveAnimation.animateTo(1f, tween(durationMillis = 1000))
-    }
     Box(
         Modifier.fillMaxSize().background(Palette.OffWhite.color.copy(alpha = .95f)),
         contentAlignment = Alignment.Center,
@@ -156,18 +141,7 @@ private fun PauseOverlay(
             ) {
                 drawPlayIcon()
             }
-            IconButton(
-                description = "Save game",
-                modifier = Modifier.size(80.dp),
-                enabled = true,
-                onClick = { saved++; onSaveGame() },
-            ) {
-                if (saveAnimation.value == 0f || saveAnimation.value == 1f) {
-                    drawSaveIcon(it)
-                } else {
-                    drawCheckmarkIcon(saveAnimation.value)
-                }
-            }
+            SaveGameButton(onSaveGame, Modifier.size(80.dp))
             IconButton(
                 description = "Exit run",
                 modifier = Modifier.size(80.dp),

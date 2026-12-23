@@ -1,5 +1,7 @@
 package com.example.microware.editor.logic
 
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -73,11 +75,12 @@ import com.example.microware.ui.icons.drawTrashIcon
 import com.example.microware.ui.icons.drawWinIcon
 import com.example.microware.ui.layout.insets
 import com.example.microware.util.Id
+import kotlin.reflect.KClass
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private enum class ActionChoice { Move, MoveTo, MoveWithin, Win, Lose }
+enum class ActionChoice { Move, MoveTo, MoveWithin, Win, Lose }
 private enum class TriggerLayout { Large, Small }
 
 private const val MaxActionSpeed = 3000
@@ -375,6 +378,9 @@ private fun TriggerButtons(
         Modifier.size(48.dp)
     }
 
+    fun Modifier.newTriggerLandmark(kind: KClass<out Trigger>) =
+        landmark(Landmark.NewTrigger(kind).takeIf { trigger == null })
+
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(
@@ -386,35 +392,35 @@ private fun TriggerButtons(
         TriggerButton(
             description = "Game start trigger",
             selected = trigger is Trigger.Start,
-            modifier = buttonModifier,
+            modifier = buttonModifier.newTriggerLandmark(Trigger.Start::class),
             onClick = onStartSelected,
             icon = { drawStartIcon(it) },
         )
         TriggerButton(
             description = "Press trigger",
             selected = trigger is Trigger.Press,
-            modifier = buttonModifier,
+            modifier = buttonModifier.newTriggerLandmark(Trigger.Press::class),
             onClick = onPressSelected,
             icon = { drawDownIcon(it) },
         )
         TriggerButton(
             description = "Release trigger",
             selected = trigger is Trigger.Release,
-            modifier = buttonModifier,
+            modifier = buttonModifier.newTriggerLandmark(Trigger.Release::class),
             onClick = onReleaseSelected,
             icon = { drawTapIcon(it) },
         )
         TriggerButton(
             description = "Collision trigger",
             selected = trigger is Trigger.Collision,
-            modifier = buttonModifier,
+            modifier = buttonModifier.newTriggerLandmark(Trigger.Collision::class),
             onClick = onCollisionSelected,
             icon = { drawCollisionIcon(it) },
         )
         TriggerButton(
             description = "Separation trigger",
             selected = trigger is Trigger.Separation,
-            modifier = buttonModifier,
+            modifier = buttonModifier.newTriggerLandmark(Trigger.Separation::class),
             onClick = onSeparationSelected,
             icon = { drawSeparationIcon(it) },
         )
@@ -451,11 +457,11 @@ private fun TriggerParameters(
     ) {
         when (trigger) {
             Trigger.Start -> Unit
-            is Trigger.Press -> TagFilterPicker(trigger.target, usedTags) {
+            is Trigger.Press -> TagFilterPicker(trigger.target, usedTags, Modifier.landmark(Landmark.TriggerTags)) {
                 onChange(Trigger.Press(it))
             }
 
-            is Trigger.Release -> TagFilterPicker(trigger.target, usedTags) {
+            is Trigger.Release -> TagFilterPicker(trigger.target, usedTags, Modifier.landmark(Landmark.TriggerTags)) {
                 onChange(Trigger.Release(it))
             }
 
@@ -493,9 +499,13 @@ private fun ContactParameters(
     ) = onChange(createTrigger(firstTarget, secondTarget, count))
 
     ContactCountPicker(trigger.firstTargetCount, trigger.firstTarget) { change(count = it) }
-    TagFilterPicker(trigger.firstTarget, usedTags) { change(firstTarget = it) }
+    TagFilterPicker(trigger.firstTarget, usedTags, Modifier.landmark(Landmark.TriggerTags)) {
+        change(firstTarget = it)
+    }
     Canvas(Modifier.size(28.dp), onDraw = icon)
-    TagFilterPicker(trigger.secondTarget, usedTags) { change(secondTarget = it) }
+    TagFilterPicker(trigger.secondTarget, usedTags, Modifier.landmark(Landmark.SecondTriggerTags)) {
+        change(secondTarget = it)
+    }
 }
 
 @Composable
@@ -561,12 +571,12 @@ private fun EditableActionCard(
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SelectorPicker(action.mover, trigger, usedTags) {
+                    SelectorPicker(action.mover, trigger, usedTags, Modifier.landmark(Landmark.MoverTags)) {
                         onChange(Action.Move(it, action.target, action.speed))
                     }
                     IconButton(
                         "Change direction",
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(48.dp).landmark(Landmark.DirectionButton),
                         onClick = {
                             val directions =
                                 listOf(Direction.N, Direction.E, Direction.S, Direction.W)
@@ -631,9 +641,13 @@ private fun TargetedMovementEditor(
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SelectorPicker(mover, trigger, usedTags) { onChange(createAction(it, target, speed)) }
+            SelectorPicker(mover, trigger, usedTags, Modifier.landmark(Landmark.MoverTags)) {
+                onChange(createAction(it, target, speed))
+            }
             Canvas(Modifier.size(18.dp)) { drawArrowIcon() }
-            SelectorPicker(target, trigger, usedTags) { onChange(createAction(mover, it, speed)) }
+            SelectorPicker(target, trigger, usedTags, Modifier.landmark(Landmark.DestinationTags)) {
+                onChange(createAction(mover, it, speed))
+            }
         }
         SpeedControl(speed, allowInfinity = true) {
             onChange(createAction(mover, target, it))
@@ -657,7 +671,6 @@ private fun Action.keepingParametersOf(trigger: Trigger): Action {
 private fun SpeedControl(
     speed: Int?,
     allowInfinity: Boolean = false,
-    modifier: Modifier = Modifier.padding(horizontal = 8.dp),
     onChange: (Int?) -> Unit,
 ) {
     IntegerSliderControl(
@@ -665,7 +678,7 @@ private fun SpeedControl(
         value = speed,
         maxValue = MaxActionSpeed,
         onValueChange = onChange,
-        modifier = modifier,
+        modifier = Modifier.padding(horizontal = 8.dp).landmark(Landmark.SpeedSlider),
         activeColor = Palette.Black,
         allowInfinity = allowInfinity,
     )
@@ -675,7 +688,7 @@ private fun SpeedControl(
 private fun ActionButton(choice: ActionChoice, onClick: () -> Unit) {
     IconButton(
         "Add ${choice.name} action",
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(48.dp).landmark(Landmark.AddAction(choice)),
         onClick = onClick,
     ) { time ->
         when (choice) {

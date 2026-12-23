@@ -1,0 +1,88 @@
+package com.example.microware.mission
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import com.example.microware.editor.GameEditorPage
+import com.example.microware.editor.sprite.SpriteEditorTool
+import com.example.microware.game.model.Game
+import com.example.microware.game.model.LogicTag
+import com.example.microware.game.model.Obj
+import com.example.microware.game.sprite.Sprite
+import com.example.microware.guide.Cue
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.Step
+
+/** An object to make: anything drawn over the [sketch], tagged with [tag] and centered in [area]. */
+internal class ObjectPlan(val tag: LogicTag, val sketch: Sprite, val area: Rect) : MissionPart {
+    override fun addTo(game: Game) = game.copy(world = game.world.addObject(asDrawn()))
+
+    private fun asDrawn() = Obj(
+        offset = area.center - Offset(sketch.width / 2f, sketch.height / 2f),
+        sprite = sketch,
+        tags = setOf(tag),
+    )
+
+    override fun nextStep(made: Game): Step? {
+        val drawn = made.world.objects.filterNot { it.sprite.isFullyTransparent() }
+        val obj = drawn.find { tag in it.tags } ?: drawn.find { it.tags.isEmpty() }
+        return when {
+            obj == null -> draw()
+            tag !in obj.tags -> chooseTag(obj)
+            obj.center !in area -> place(obj)
+            else -> null
+        }
+    }
+
+    /** Draws on a blank canvas, closing whatever else is being edited. */
+    private fun draw() = Step(
+        listOf(
+            Cue.Scribble(Landmark.DrawingCanvas(isBlank = true), sketch, DrawingTools),
+            Cue.Tap(Landmark.CloseEditor),
+            GoToWorld,
+            Cue.Tap(Landmark.OpenEditor),
+        ),
+    )
+
+    private fun chooseTag(obj: Obj) = Step(
+        route = obj.tagWith(tag),
+        free = DrawingTools,
+        sketch = sketch,
+    )
+
+    private fun place(obj: Obj) = Step(
+        route = listOf(
+            Cue.Tap(Landmark.CloseEditor),
+            GoToWorld,
+            Cue.Drag(Landmark.Item(obj.id), Landmark.DropArea),
+        ),
+        free = DrawingTools,
+        sketch = sketch,
+        dropArea = area,
+    )
+
+    companion object {
+        /** The width and height of a new object. */
+        const val Size = 20
+
+        private val DrawingTools = setOf(
+            Landmark.DrawingCanvas(isBlank = true),
+            Landmark.DrawingCanvas(isBlank = false),
+            Landmark.DrawingTool(SpriteEditorTool.Pen),
+            Landmark.DrawingTool(SpriteEditorTool.Bucket),
+            Landmark.DrawingOptions,
+            Landmark.DrawingHistory,
+        )
+    }
+}
+
+private val GoToWorld = Cue.Tap(Landmark.EditorTab(GameEditorPage.World))
+
+/** Picks [tag] in this object's editor, which is opened by dropping the object on the handle. */
+internal fun Obj.tagWith(tag: LogicTag): List<Cue> = listOf(
+    Cue.Tap(Landmark.TagOption(tag)),
+    Cue.Tap(Landmark.ObjectTags),
+    GoToWorld,
+    Cue.Drag(Landmark.Item(id), Landmark.OpenEditor),
+)
+
+private val Obj.center: Offset get() = offset + Offset(sprite.width / 2f, sprite.height / 2f)

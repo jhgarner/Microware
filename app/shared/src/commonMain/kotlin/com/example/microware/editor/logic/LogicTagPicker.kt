@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.TagFilter
+import com.example.microware.guide.GuideSurface
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawEyeIcon
 import com.example.microware.ui.icons.drawLogicTag
@@ -106,6 +110,7 @@ fun LogicTagPicker(
     parameters: @Composable () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val guided = LocalGuide.current != null
     var showInactive by remember { mutableStateOf(true) }
     // Toggling a tag can change which tags are in use, so they are only
     // recomputed on opening to keep options from vanishing while picking.
@@ -139,7 +144,11 @@ fun LogicTagPicker(
             onDismiss = { expanded = false },
             showInactive = showInactive,
             toggleShowInactive = { showInactive = !showInactive },
-            onToggleTag = onToggleTag,
+            onToggleTag = {
+                onToggleTag(it)
+                // A guide asks for one tag at a time.
+                if (guided) expanded = false
+            },
             parameters = parameters,
             activeTags = activeTags,
             selectedTags = selectedTags,
@@ -170,17 +179,19 @@ private fun TagPopupMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier.width(280.dp),
     ) {
-        Column(Modifier.width(280.dp).padding(8.dp)) {
-            parameters()
-            LogicTagGrid(
-                tags = visibleTags,
-                activeTags = activeTags,
-                selectedTags = selectedTags,
-                modifier = Modifier.fillMaxWidth().height(gridHeight),
-                onToggleTag = onToggleTag,
-            )
-            if (canHideInactive) {
-                InactiveTagsToggle(showInactive, toggleShowInactive)
+        GuideSurface {
+            Column(Modifier.width(280.dp).padding(8.dp)) {
+                parameters()
+                LogicTagGrid(
+                    tags = visibleTags,
+                    activeTags = activeTags,
+                    selectedTags = selectedTags,
+                    modifier = Modifier.fillMaxWidth().height(gridHeight),
+                    onToggleTag = onToggleTag,
+                )
+                if (canHideInactive) {
+                    InactiveTagsToggle(showInactive, toggleShowInactive)
+                }
             }
         }
     }
@@ -203,11 +214,13 @@ private fun <T> tagRevealSpec() = tween<T>(durationMillis = 300)
 fun TagFilterPicker(
     filter: TagFilter,
     usedTags: Set<LogicTag>,
+    modifier: Modifier = Modifier,
     onChange: (TagFilter) -> Unit,
 ) {
     LogicTagPicker(
         selectedTags = filter.tags,
         onToggleTag = { onChange(filter.toggling(it)) },
+        modifier = modifier,
         usedTags = usedTags,
     )
 }
@@ -283,7 +296,7 @@ private fun LogicTagGrid(
                     fadeInSpec = tagRevealSpec(),
                     placementSpec = tagRevealSpec(),
                     fadeOutSpec = tagRevealSpec(),
-                ),
+                ).landmark(Landmark.TagOption(tag)),
                 enabledBorder = tag in activeTags,
             ) { drawLogicTag(tag) }
         }

@@ -1,0 +1,47 @@
+package com.example.microware.mission
+
+import com.example.microware.game.model.Game
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.Step
+
+/** Something the player adds to a mission's game, or changes in it. */
+internal sealed interface MissionPart {
+    /** What is left to do for this part given everything the player has [made] or changed, or null once it is finished. */
+    fun nextStep(made: Game): Step?
+
+    /** What can still be adjusted once this part is finished, until moving on from it. */
+    val adjustable: Set<Landmark> get() = emptySet()
+
+    /** [game] with this part finished just as planned. */
+    fun addTo(game: Game): Game
+}
+
+/**
+ * A lesson in finishing a game by adding [parts] to its [start], in order. Each step is worked out
+ * from how far the game has come, so undone work is simply asked for again. [id] is what completion
+ * is saved under.
+ *
+ * To make a new mission, describe its parts like the ones in [Missions] and add it there.
+ */
+class Mission internal constructor(
+    val id: String,
+    val start: Game,
+    internal val parts: List<MissionPart>,
+) {
+    val example: Game = parts.fold(start) { game, part -> part.addTo(game) }
+
+    fun nextStep(game: Game): Step {
+        val made = game.without(start)
+        val finished = parts.takeWhile { it.nextStep(made) == null }
+        val step = parts.getOrNull(finished.size)?.nextStep(made) ?: PlayStep
+        return step.copy(free = step.free + finished.lastOrNull()?.adjustable.orEmpty())
+    }
+}
+
+/** What is new here or no longer the same as in [other]. */
+private fun Game.without(other: Game) = copy(
+    world = world.copy(objects = world.objects.removeAll { it in other.world.objects }),
+    logics = logics.removeAll { it in other.logics },
+)
+
+val Missions = listOf(MoveToMission, ArrowMission)

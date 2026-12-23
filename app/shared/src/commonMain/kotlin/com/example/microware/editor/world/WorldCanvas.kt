@@ -1,5 +1,6 @@
 package com.example.microware.editor.world
 
+import com.example.microware.guide.LocalGuide
 import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -123,6 +124,8 @@ internal fun WorldEditorContent(
                         dragController = state.dragController,
                     )
                 }
+
+                LocalGuide.current?.step?.dropArea?.let { DropArea(it, origin, scale) }
 
                 offer?.let {
                     WorldSprite(

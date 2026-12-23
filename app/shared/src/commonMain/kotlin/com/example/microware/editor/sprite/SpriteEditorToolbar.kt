@@ -28,6 +28,8 @@ import com.example.microware.editor.sprite.selection.drawSelectToolIcon
 import com.example.microware.game.sprite.scaled
 import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.icons.resizeIcon
 import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.StackScope
@@ -61,6 +63,7 @@ fun StackScope.SpriteToolPicker(
                 },
                 selected = selectedTool == tool,
                 onClick = { onSelectTool(tool) },
+                modifier = Modifier.landmark(Landmark.DrawingTool(tool)),
             ) {
                 Canvas(Modifier.fillMaxSize().padding(10.dp)) {
                     when (tool) {
@@ -147,6 +150,7 @@ private fun StackScope.ToolButton(
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Button(
@@ -155,6 +159,7 @@ private fun StackScope.ToolButton(
             .weight(1f, fill = false)
             .padding(4.dp)
             .size(48.dp)
+            .then(modifier)
             .semantics { contentDescription = description },
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) Palette.Cyan.color else Palette.OffWhite.color,

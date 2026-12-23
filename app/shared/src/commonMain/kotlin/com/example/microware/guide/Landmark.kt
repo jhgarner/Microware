@@ -1,0 +1,63 @@
+package com.example.microware.guide
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.microware.editor.GameEditorPage
+import com.example.microware.editor.logic.ActionChoice
+import com.example.microware.editor.sprite.SpriteEditorTool
+import com.example.microware.game.model.LogicTag
+import com.example.microware.game.model.Trigger
+import com.example.microware.util.Id
+import kotlin.reflect.KClass
+
+/** A place in the editor that a [Guide] can lead to. */
+sealed interface Landmark {
+    /** The way out, which a guide never blocks. */
+    data object Exit : Landmark
+
+    /** The tab of a page other than the one showing, or of a game that is over and can be played again. */
+    data class EditorTab(val page: GameEditorPage) : Landmark
+    data object OpenEditor : Landmark
+    data object CloseEditor : Landmark
+
+    data class DrawingCanvas(val isBlank: Boolean) : Landmark
+    data class DrawingTool(val tool: SpriteEditorTool) : Landmark
+    data object DrawingOptions : Landmark
+    data object DrawingHistory : Landmark
+    data object ObjectTags : Landmark
+
+    /** An object in the world, or an item in a grid. */
+    data class Item(val id: Id) : Landmark
+    data object DropArea : Landmark
+
+    /** The button for a [kind] of trigger, in the editor of a logic that has none yet. */
+    data class NewTrigger(val kind: KClass<out Trigger>) : Landmark
+
+    /** The tags a trigger watches, or the first of the two it brings together. */
+    data object TriggerTags : Landmark
+    data object SecondTriggerTags : Landmark
+    data class AddAction(val choice: ActionChoice) : Landmark
+    data object MoverTags : Landmark
+    data object DestinationTags : Landmark
+    data object DirectionButton : Landmark
+    data object SpeedSlider : Landmark
+    data class TagOption(val tag: LogicTag) : Landmark
+
+    data object RunningGame : Landmark
+}
+
+/** Tells the guide, if there is one, that this element is the [landmark]. */
+fun Modifier.landmark(landmark: Landmark?): Modifier = composed {
+    val guide = LocalGuide.current
+    val surface = LocalGuideSurface.current
+    if (guide == null || surface == null || landmark == null) return@composed Modifier
+
+    val owner = remember { Any() }
+    DisposableEffect(guide, landmark) {
+        onDispose { guide.forget(landmark, owner) }
+    }
+    Modifier.onGloballyPositioned { guide.locate(landmark, Place(surface, surface.boundsOf(it), owner)) }
+}

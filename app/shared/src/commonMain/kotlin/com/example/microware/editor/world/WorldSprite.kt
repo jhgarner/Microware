@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.game.model.Obj
 import com.example.microware.game.sprite.Sprite
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragSource
 import kotlin.math.floor
@@ -63,7 +65,7 @@ internal fun WorldSprite(
                 )
             }
             .alpha(animatedOpacity)
-            .then(dragController?.let { Modifier.dragSource(it, from, obj) } ?: Modifier),
+            .then(dragController?.let { Modifier.dragSource(it, from, obj).landmark(Landmark.Item(obj.id)) } ?: Modifier),
     ) {
         drawWorldSprite(
             sprite = obj.sprite,

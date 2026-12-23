@@ -19,9 +19,11 @@ import com.example.microware.User
 import com.example.microware.community.Communities
 import com.example.microware.editor.GameEditor
 import com.example.microware.game.events.GamesEvent.Companion.forGame
+import com.example.microware.game.model.Game
 import com.example.microware.games.GamesPage
 import com.example.microware.games.store.SavedGames
 import com.example.microware.games.store.GameStore
+import com.example.microware.mission.MissionsPage
 import com.example.microware.play.PlayPage
 import com.example.microware.ui.components.Overlay
 import com.example.microware.ui.layout.Insets
@@ -47,6 +49,8 @@ fun App() {
             }
             val publisher = remember { GamePublisher(gameStore, gameStoreScope) }
             val gameState by gameStore.state.collectAsState()
+            fun saveCopy(game: Game) =
+                gameStore.dispatch { games -> games.adding(game.copy(dbId = null).newId()) }
             var selectedGameId by remember { mutableStateOf<Id?>(null) }
 
             CompositionLocalProvider(
@@ -84,11 +88,12 @@ fun App() {
 
                     HomeNavigation.Play -> PlayPage(
                         onBack = { navigation = null },
-                        onSaveGame = { game ->
-                            gameStore.dispatch { games ->
-                                games.adding(game.copy(dbId = null).newId())
-                            }
-                        },
+                        onSaveGame = ::saveCopy,
+                    )
+
+                    HomeNavigation.Missions -> MissionsPage(
+                        onBack = { navigation = null },
+                        onSaveGame = ::saveCopy,
                     )
 
                     HomeNavigation.Community -> Communities(onBack = { navigation = null })

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.BasicAlertDialog
@@ -43,12 +44,13 @@ import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCommunityHomeIcon
 import com.example.microware.ui.icons.drawCreateIcon
 import com.example.microware.ui.icons.drawHomePlayIcon
+import com.example.microware.ui.icons.drawMissionIcon
 import com.example.microware.ui.layout.CenterAfterLead
 import com.example.microware.ui.layout.insets
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
-enum class HomeNavigation { Editor, Play, Community }
+enum class HomeNavigation { Editor, Play, Community, Missions }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +94,11 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
                     onModeChange = { adminMode = it },
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
+                IconButton(
+                    description = "Missions",
+                    modifier = Modifier.align(Alignment.BottomEnd).size(64.dp),
+                    onClick = { navigate(HomeNavigation.Missions) },
+                ) { drawMissionIcon(it) }
             }
         },
         center = { HomeButtons(navigate, Modifier.aspectRatio(1f)) },

@@ -18,6 +18,9 @@ import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
 import com.example.microware.game.sprite.Sprite
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.library.Library
 import com.example.microware.library.libraryHandle
 import com.example.microware.ui.components.Handle
@@ -42,6 +45,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
     willBeDeleted: MutableState<Boolean>,
     onionSkin: MutableState<Obj?>,
 ) {
+    val sketch = LocalGuide.current?.sketch
     var editing by remember { mutableStateOf(Obj(20, 20)) }
     fun edit(obj: Obj) {
         editing = obj
@@ -69,7 +73,7 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
             onDrop = { edit(world.objects.ownOrCopy(it.item)) },
         ) {
             EditorDrawer {
-                ObjectEditor(world, editing, onionSkin.value?.sprite) { changed ->
+                ObjectEditor(world, editing, onionSkin = sketch ?: onionSkin.value?.sprite) { changed ->
                     editing = changed
                     handler { it.upsertObject(changed) }
                 }
@@ -98,7 +102,7 @@ private fun ObjectEditor(world: World, obj: Obj, onionSkin: Sprite?, save: (Obj)
         LogicTagPicker(
             selectedTags = obj.tags,
             onToggleTag = { save(obj.toggleTag(it)) },
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(8.dp).landmark(Landmark.ObjectTags),
         )
     },
     editorKey = obj.id,

@@ -1,5 +1,9 @@
 package com.example.microware.editor
 
+import com.example.microware.game.runtime.GameResult
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.ui.layout.PagerAlongToolbar
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -53,7 +57,7 @@ import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.StackScope
 import com.example.microware.ui.layout.WithHeader
 
-private enum class GameEditorPage { World, Objects, Logic, Play, Publish }
+enum class GameEditorPage { World, Objects, Logic, Play, Publish }
 
 @Composable
 fun BoxWithConstraintsScope.GameEditor(
@@ -61,6 +65,7 @@ fun BoxWithConstraintsScope.GameEditor(
     handler: (GameEvents) -> Unit,
     onBack: () -> Unit = {},
     publish: (@Composable (Game) -> Unit)?,
+    onPlayed: (GameResult) -> Unit = {},
 ) {
     var page by remember { mutableStateOf(GameEditorPage.World) }
     var lastEditorPage by remember { mutableStateOf(GameEditorPage.World) }
@@ -69,6 +74,7 @@ fun BoxWithConstraintsScope.GameEditor(
     val worldToolbar = rememberToolbarState(worldEditorState.dragController)
     val logicEditorState = rememberLogicEditorState()
     val player = remember(playSession) { Player(game) }
+    var playedOut by remember(playSession) { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = GameEditorPage.World.ordinal) {
         GameEditorPage.entries.size
     }
@@ -113,6 +119,7 @@ fun BoxWithConstraintsScope.GameEditor(
             header = {
                 EditorTabs(
                     page = page,
+                    playedOut = playedOut,
                     canPublish = publish != null,
                     onBack = onBack,
                     onPageChange = onPageChange1,
@@ -144,7 +151,15 @@ fun BoxWithConstraintsScope.GameEditor(
                             state = logicEditorState,
                         )
 
-                        GameEditorPage.Play -> player.PlayGame(active = page == GameEditorPage.Play)
+                        GameEditorPage.Play -> player.PlayGame(
+                            active = page == GameEditorPage.Play,
+                            modifier = Modifier.landmark(Landmark.RunningGame.takeUnless { playedOut }),
+                            onFinished = {
+                                playedOut = true
+                                onPlayed(it)
+                            },
+                        )
+
                         GameEditorPage.Publish -> publish?.invoke(game)
                     }
                 }
@@ -191,7 +206,8 @@ fun BoxWithConstraintsScope.GameEditor(
             toolbar = worldToolbar,
             world = game.world,
             onionSkin = worldEditorState.onionSkin,
-            available = toolbarPage == GameEditorPage.World || toolbarPage == GameEditorPage.Objects,
+            available = LocalGuide.current == null &&
+                    (toolbarPage == GameEditorPage.World || toolbarPage == GameEditorPage.Objects),
         )
     }
 }
@@ -200,11 +216,17 @@ fun BoxWithConstraintsScope.GameEditor(
 @Composable
 private fun StackScope.EditorTabs(
     page: GameEditorPage,
+    playedOut: Boolean,
     canPublish: Boolean,
     onBack: () -> Unit,
     onPageChange: (GameEditorPage) -> Unit,
 ) {
-    BackButton("Back from game editor", onBack)
+    fun Modifier.tabLandmark(tab: GameEditorPage): Modifier {
+        val leadsSomewhere = tab != page || (tab == GameEditorPage.Play && playedOut)
+        return landmark(Landmark.EditorTab(tab).takeIf { leadsSomewhere })
+    }
+
+    Box(Modifier.landmark(Landmark.Exit)) { BackButton("Back from game editor", onBack) }
     AlongToolbar(
         modifier = Modifier.weight(1f),
         arrangement = Arrangement.Center,
@@ -212,26 +234,31 @@ private fun StackScope.EditorTabs(
         EditorTabButton(
             description = "Edit world",
             selected = page == GameEditorPage.World,
+            modifier = Modifier.tabLandmark(GameEditorPage.World),
             onClick = { onPageChange(GameEditorPage.World) },
         ) { _ -> drawWorldIcon() }
         EditorTabButton(
             description = "Order objects",
             selected = page == GameEditorPage.Objects,
+            modifier = Modifier.tabLandmark(GameEditorPage.Objects),
             onClick = { onPageChange(GameEditorPage.Objects) },
         ) { _ -> drawObjectOrderIcon() }
         EditorTabButton(
             description = "Edit logic",
             selected = page == GameEditorPage.Logic,
+            modifier = Modifier.tabLandmark(GameEditorPage.Logic),
             onClick = { onPageChange(GameEditorPage.Logic) },
         ) { _ -> drawLogicIcon() }
         EditorTabButton(
             description = "Play game",
             selected = page == GameEditorPage.Play,
+            modifier = Modifier.tabLandmark(GameEditorPage.Play),
             onClick = { onPageChange(GameEditorPage.Play) },
         ) { _ -> drawPlayIcon() }
         EditorTabButton(
             description = "Publish Game",
             selected = page == GameEditorPage.Publish,
+            modifier = Modifier.tabLandmark(GameEditorPage.Publish),
             enabled = canPublish,
             onClick = { onPageChange(GameEditorPage.Publish) },
         ) { drawPublishIcon(it) }
@@ -242,6 +269,7 @@ private fun StackScope.EditorTabs(
 private fun StackScope.EditorTabButton(
     description: String,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
     icon: DrawScope.(Float) -> Unit,
@@ -251,7 +279,7 @@ private fun StackScope.EditorTabButton(
         selected = selected,
         enabled = enabled,
         padding = 0.dp,
-        modifier = Modifier.weight(1f, fill = false).size(52.dp),
+        modifier = modifier.weight(1f, fill = false).size(52.dp),
         onClick = onClick,
         icon = icon,
     )

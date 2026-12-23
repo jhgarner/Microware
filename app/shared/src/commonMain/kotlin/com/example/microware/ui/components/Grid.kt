@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.gestures.DragSource
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.gestures.Offer
@@ -229,6 +231,7 @@ fun <T : Identifiable<T>> Grid(
                                                 .runMaybe(slot) { (index, item) ->
                                                     this.dragSource(dragSource, GridDragSource(sourceId, pageStart + index), item)
                                                         .suggestDrag()
+                                                        .landmark(Landmark.Item(item.id))
                                                 },
                                         )
                                     }

@@ -13,6 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.gestures.DragTarget
 import com.example.microware.ui.layout.LocalToolbarSide
@@ -63,7 +66,8 @@ fun <T> rememberToolbarState(drag: DragTarget<T>): ToolbarState<T> {
 
 /**
  * The trash, editor and library handles along the toolbar, with their drawers. One drawer opens
- * at a time, and the other handles hide until it closes. Going back closes it.
+ * at a time, and the other handles hide until it closes. Going back closes it. A guide only ever
+ * leads to the editor, so the others stay hidden while there is one.
  */
 @Composable
 fun <T> BoxWithConstraintsScope.Toolbar(
@@ -74,9 +78,10 @@ fun <T> BoxWithConstraintsScope.Toolbar(
 ) {
     SystemBackHandler(enabled = state.open != null, onBack = state::close)
     Scrim(visible = state.open != null)
-    ToolbarHandle(state, HandleSlot.Start, trash)
+    val guided = LocalGuide.current != null
+    ToolbarHandle(state, HandleSlot.Start, trash.takeUnless { guided })
     ToolbarHandle(state, HandleSlot.Middle, editor)
-    ToolbarHandle(state, HandleSlot.End, library)
+    ToolbarHandle(state, HandleSlot.End, library.takeUnless { guided })
 }
 
 /** Padding that keeps content clear of the toolbar's handles, on whichever side the toolbar is. */
@@ -129,7 +134,7 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
         state = state,
         highlight = hovered,
         floating = slot == HandleSlot.Middle && handle?.drawer == null,
-        modifier = drop?.let {
+        modifier = Modifier.landmark(state.landmark.takeIf { slot == HandleSlot.Middle }).then(drop?.let {
             Modifier.dropTarget(
                 dragController = toolbar.drag,
                 onEnter = { hover(true) },
@@ -137,9 +142,16 @@ private fun <T> BoxWithConstraintsScope.ToolbarHandle(
                 onEnd = { hover(false) },
                 onGiven = drop,
             )
-        } ?: Modifier,
+        } ?: Modifier),
     )
 }
+
+private val HandleState.landmark: Landmark?
+    get() = when (this) {
+        HandleState.Gone -> null
+        is HandleState.Resting, HandleState.Receiving -> Landmark.OpenEditor
+        is HandleState.Open -> Landmark.CloseEditor
+    }
 
 private fun HandleSlot.handleType(dragging: Boolean, views: Boolean) = when (this) {
     HandleSlot.Start -> HandleType.Trash

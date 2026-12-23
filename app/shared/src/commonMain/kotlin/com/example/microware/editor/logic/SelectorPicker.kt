@@ -32,6 +32,7 @@ internal fun SelectorPicker(
     selector: Selector,
     trigger: Trigger,
     usedTags: Set<LogicTag>,
+    modifier: Modifier = Modifier,
     onChange: (Selector) -> Unit,
 ) {
     val filter = selector as? TagFilter
@@ -40,6 +41,7 @@ internal fun SelectorPicker(
     LogicTagPicker(
         selectedTags = filter?.tags.orEmpty(),
         onToggleTag = { onChange(filter?.toggling(it) ?: TagFilter(it)) },
+        modifier = modifier,
         usedTags = usedTags,
         selectedIcon = parameter?.let { { drawParameter(it, trigger) } },
     ) {
