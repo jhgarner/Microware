@@ -200,8 +200,10 @@ class MissionTest(private val screen: Screen) {
         shot("tag_destination")
         chooseTag(23, picker = 2)
         shot("speed_up")
-        composeRule.onNodeWithContentDescription("Decrease speed").performTouchInput {
-            swipe(Offset(width + 30f, centerY), Offset(width + 60f, centerY))
+        tap("Zoom in")
+        shot("zoomed_in")
+        composeRule.onNodeWithContentDescription("Increase speed").performTouchInput {
+            swipe(Offset(-60f, centerY), Offset(-10f, centerY))
         }
         shot("close_logic")
         tap(screen.openEditor)

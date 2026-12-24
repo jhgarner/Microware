@@ -38,11 +38,11 @@ class PlayerTest {
     }
 
     @Test
-    fun laterLoseOverridesStartWinForASurvivalGame() {
+    fun loseCannotOverrideAnEarlierWin() {
         val tag = LogicTag(0)
         val player = playerWithObjects(
             logics = listOf(
-                Logic(Trigger.Start, listOf(Action.Win)),
+                Logic(Trigger.Press(TagFilter(tag)), listOf(Action.Win)),
                 Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Lose)),
             ),
             positions = mapOf(tag to Offset.Zero),
@@ -52,17 +52,39 @@ class PlayerTest {
         player.release()
         player.step(Player.GameDurationMillis)
 
-        assertEquals(GameResult.Lost, player.result)
+        assertEquals(GameResult.Won, player.result)
+    }
+
+    @Test
+    fun winCannotOverrideAnEarlierLose() {
+        val tag = LogicTag(0)
+        val player = playerWithObjects(
+            logics = listOf(
+                Logic(Trigger.Press(TagFilter(tag)), listOf(Action.Lose)),
+                Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Win)),
+            ),
+            positions = mapOf(tag to Offset.Zero),
+        )
+
+        player.press(Offset(0.5f, 0.5f))
+        player.release()
+        player.step(Player.GameDurationMillis)
+
+        assertEquals(WinState.Lost, player.winState)
+    }
+
+    @Test
+    fun firstOutcomeStandsWhenOneLogicBothWinsAndLoses() {
+        val player = Player(listOf(Logic(Trigger.Start, listOf(Action.Win, Action.Lose))))
+
+        assertEquals(WinState.Won, player.winState)
     }
 
     @Test
     fun releaseAfterDeadlineCannotChangeTheFinalResult() {
         val tag = LogicTag(0)
         val player = playerWithObjects(
-            logics = listOf(
-                Logic(Trigger.Start, listOf(Action.Win)),
-                Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Lose)),
-            ),
+            logics = listOf(Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Win))),
             positions = mapOf(tag to Offset.Zero),
         )
         player.press(Offset(0.5f, 0.5f))
@@ -70,8 +92,8 @@ class PlayerTest {
 
         player.release()
 
-        assertEquals(GameResult.Won, player.result)
-        assertEquals(WinState.Won, player.winState)
+        assertEquals(GameResult.Lost, player.result)
+        assertEquals(WinState.Playing, player.winState)
     }
 
     @Test
@@ -88,6 +110,7 @@ class PlayerTest {
         player.press(Offset(0.5f, 0.5f))
         assertEquals(WinState.Won, player.winState)
 
+        player.winState = WinState.Playing
         player.release()
         assertEquals(WinState.Lost, player.winState)
     }
@@ -170,7 +193,6 @@ class PlayerTest {
         val obstacle = LogicTag(1)
         val player = playerWithObjects(
             logics = listOf(
-                Logic(Trigger.Start, listOf(Action.Lose)),
                 Logic(Trigger.Start, listOf(Action.Move(TagFilter(mover), Direction.E, speed = 1))),
                 Logic(Trigger.Collision(TagFilter(mover), TagFilter(obstacle)), listOf(Action.Win)),
             ),
@@ -237,9 +259,8 @@ class PlayerTest {
         val tag = LogicTag(0)
         val player = playerWithObjects(
             logics = listOf(
-                Logic(Trigger.Start, listOf(Action.Win)),
-                Logic(Trigger.Press(TagFilter.Empty), listOf(Action.Lose)),
-                Logic(Trigger.Collision(TagFilter.Empty, TagFilter(tag)), listOf(Action.Lose)),
+                Logic(Trigger.Press(TagFilter.Empty), listOf(Action.Win)),
+                Logic(Trigger.Collision(TagFilter.Empty, TagFilter(tag)), listOf(Action.Win)),
             ),
             positions = mapOf(tag to Offset.Zero),
         )
@@ -247,7 +268,7 @@ class PlayerTest {
         player.press(Offset(0.5f, 0.5f))
         player.step(Player.GameDurationMillis)
 
-        assertEquals(GameResult.Won, player.result)
+        assertEquals(WinState.Playing, player.winState)
     }
 
     @Test

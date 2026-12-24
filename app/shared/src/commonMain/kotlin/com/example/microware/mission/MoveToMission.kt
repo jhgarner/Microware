@@ -65,7 +65,7 @@ private val WinInGoal = Logic(
 private val SlideToGoal = RulePlan(
     trigger = Trigger.Release(TagFilter(Ball.tag)),
     actions = listOf(Action.MoveTo(TagFilter(Ball.tag), TagFilter(Goal.tag), speed = 150)),
-    minSpeed = 100,
+    speeds = 100..300,
 )
 
 /** Tapping a ball slides it into a goal, which teaches moving one object to another and how fast. */

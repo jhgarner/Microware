@@ -15,7 +15,10 @@ sealed interface Cue {
     val start: Landmark
     val landmarks: Set<Landmark> get() = setOf(start)
 
-    data class Tap(override val start: Landmark) : Cue
+    /** Taps the [start], which only makes sense while the [given] landmark is on screen too. */
+    data class Tap(override val start: Landmark, val given: Landmark = start) : Cue {
+        override val landmarks = setOf(start, given)
+    }
 
     /** Draws something like the [sketch], with any of the [tools]. */
     data class Scribble(
@@ -25,8 +28,10 @@ sealed interface Cue {
     ) : Cue
 
 
-    /** Drags along a slider to this [fraction] of its width. */
-    data class Slide(override val start: Landmark, val fraction: Float) : Cue
+    /** Drags along a slider to the [end] on its track. */
+    data class Slide(override val start: Landmark, val end: Landmark) : Cue {
+        override val landmarks = setOf(start, end)
+    }
 
 
     /** Drags to the [end], and [holds] there instead of letting go if that makes something happen. */
@@ -47,13 +52,14 @@ sealed interface Cue {
  * to follow, so someone who strays, such as by going back, is led on from wherever they end up.
  *
  * Anything [free] can be used whenever it is on screen. A [sketch] shows what to draw, and a
- * [dropArea] shows where in the world to put it.
+ * [dropArea] shows where in the world to put it. A [sliderGoal] is what to set a slider to.
  */
 data class Step(
     val route: List<Cue>,
     val free: Set<Landmark> = emptySet(),
     val sketch: Sprite? = null,
     val dropArea: Rect? = null,
+    val sliderGoal: IntRange? = null,
 ) {
     fun leadsTo(landmark: Landmark): Boolean = route.any { landmark in it.landmarks }
 }

@@ -119,6 +119,7 @@ class Player(
         resolvePointerContacts()
     }
 
+    /** Touches stop mattering once the game is won or lost, so that letting go cannot disturb the ending. */
     private fun resolvePointerContacts() {
         val location = pointerLocation
         val touching = if (location == null) emptySet() else taggedObjects
@@ -127,6 +128,7 @@ class Player(
         val entered = touching - touchedObjects
         val exited = touchedObjects - touching
         touchedObjects = touching
+        if (winState != WinState.Playing) return
 
         for (logic in logics) {
             val tapped = when (val trigger = logic.trigger) {
@@ -163,8 +165,8 @@ class Player(
 
     private fun runAction(action: Action, arguments: Arguments) {
         when (action) {
-            Action.Win -> winState = WinState.Won
-            Action.Lose -> winState = WinState.Lost
+            Action.Win -> settle(WinState.Won)
+            Action.Lose -> settle(WinState.Lost)
             is Action.Move -> for (mover in selected(action.mover, arguments)) {
                 mover.velocity = dirVec(action.target) * action.speed.toFloat()
                 mover.destination = null
@@ -178,6 +180,11 @@ class Player(
                 moveWithin(mover, target.rect(), action.speed)
             }
         }
+    }
+
+    /** The first win or loss stands for the rest of the game. */
+    private fun settle(outcome: WinState) {
+        if (winState == WinState.Playing) winState = outcome
     }
 
     private fun matching(filter: TagFilter): List<ObjectState> =

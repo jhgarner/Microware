@@ -98,7 +98,9 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
                     drawDragHint(from = target.center, to = end.center, time, cue.holds)
                 }
                 cue is Cue.Scribble -> drawScribbleHint(target, time)
-                cue is Cue.Slide -> drawDragHint(target.alongSlider(SlideStart), target.alongSlider(cue.fraction), time)
+                cue is Cue.Slide -> guide.boundsOf(cue.end, surface)?.let { end ->
+                    drawDragHint(from = target.slideStart, to = end.center, time)
+                }
                 else -> drawTapHint(target, time)
             }
         }

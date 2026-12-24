@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.example.microware.Palette
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.ui.icons.drawDecrementIcon
 import com.example.microware.ui.icons.drawIncrementIcon
 import com.example.microware.util.toDp
@@ -68,11 +71,11 @@ import kotlin.time.Duration.Companion.milliseconds
 private val SliderHeight = 72.dp
 private val ValueIndicatorWidth = 36.dp
 private val ValueIndicatorHeight = 30.dp
-private val SliderTrackY = 54.dp
+internal val SliderTrackY = 54.dp
 private val SliderTrackThickness = 6.dp
-private val SliderThumbHeight = 28.dp
+internal val SliderThumbHeight = 28.dp
 private val SliderThumbWidth = 4.dp
-private val SliderHorizontalPadding = 20.dp
+internal val SliderHorizontalPadding = 20.dp
 private val IncrementButtonWidth = 36.dp
 private val IncrementButtonHeight = 42.dp
 
@@ -425,6 +428,18 @@ private fun IntegerSlider(
         val oldZoomMax = oldZoomMaxS.value
         val zoomMax = zoomMaxS.value
 
+        fun halfZoomRange(step: Int) = ((maxValue - minValue) / 10f.pow(step) / 2).roundToInt()
+        val goal = LocalGuide.current?.step?.sliderGoal?.let {
+            guideToGoal(
+                goal = it,
+                shown = SliderRange(zoomMin, zoomMax, endsInInfinity = allowInfinity && zoomMax == maxValue),
+                zoomedIn = (value ?: maxValue).let { center ->
+                    val reach = halfZoomRange(zoomStep + 1)
+                    center - reach..center + reach
+                },
+            )
+        }
+
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawEdgeDots(
                 color = activeColor.color,
@@ -462,6 +477,7 @@ private fun IntegerSlider(
                 cap = StrokeCap.Round,
             )
         }
+        if (goal is GoalGuidance.Aim) SliderGoal(goal)
         if (zoomMin < zoomMax) DrawTicks(activeColor, inactiveColor, zoomMin, zoomMax, value)
         ValueIndicator(
             value = value,
@@ -472,10 +488,11 @@ private fun IntegerSlider(
                     (trackY - thumbHeight / 2f - bubbleHeightPx).roundToInt(),
                 )
             },
+            zoomInModifier = Modifier.landmark(Landmark.ZoomIn.takeIf { goal == GoalGuidance.ZoomIn }),
+            zoomOutModifier = Modifier.landmark(Landmark.ZoomOut.takeIf { goal == GoalGuidance.ZoomOut }),
             onZoomIn = {
-                val diff = maxValue - minValue
                 zoomStep++
-                val newHalfDiff = (diff / (10f.pow(zoomStep)) / 2).roundToInt()
+                val newHalfDiff = halfZoomRange(zoomStep)
                 animateNextFractionChange = true
                 if (newHalfDiff > 0) {
                     zoomMaxS.value = min(maxValue, (value ?: maxValue) + newHalfDiff)
@@ -485,9 +502,8 @@ private fun IntegerSlider(
                 }
             },
             onZoomOut = {
-                val diff = maxValue - minValue
                 zoomStep--
-                val newHalfDiff = (diff / (10f.pow(zoomStep)) / 2).roundToInt()
+                val newHalfDiff = halfZoomRange(zoomStep)
                 animateNextFractionChange = true
                 if (zoomStep > 0) {
                     zoomMaxS.value = min(maxValue, (value ?: maxValue) + newHalfDiff)
@@ -637,6 +653,8 @@ private fun ValueIndicator(
     value: Int?,
     color: Color,
     modifier: Modifier = Modifier,
+    zoomInModifier: Modifier = Modifier,
+    zoomOutModifier: Modifier = Modifier,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
 ) {
@@ -645,12 +663,13 @@ private fun ValueIndicator(
         contentAlignment = Alignment.Center,
     ) {
         IconButton(
+            description = "Zoom out",
             modifier = Modifier.size(ValueIndicatorHeight).offset {
                 IntOffset(
                     (8 - ValueIndicatorWidth.toPx()).roundToInt(),
                     (-12f).roundToInt(),
                 )
-            },
+            }.then(zoomOutModifier),
             onClick = onZoomOut,
         ) {
             val width = size.width
@@ -674,12 +693,13 @@ private fun ValueIndicator(
             )
         }
         IconButton(
+            description = "Zoom in",
             modifier = Modifier.size(ValueIndicatorHeight).offset {
                 IntOffset(
                     (ValueIndicatorWidth.toPx() - 8).roundToInt(),
                     (-12f).roundToInt(),
                 )
-            },
+            }.then(zoomInModifier),
             onClick = onZoomIn,
         ) {
             val width = size.width

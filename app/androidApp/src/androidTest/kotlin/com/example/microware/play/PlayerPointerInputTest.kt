@@ -65,14 +65,17 @@ class PlayerPointerInputTest {
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals(WinState.Won, player.winState)
 
+        player.winState = WinState.Playing
         game.performTouchInput { moveTo(outside) }
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals(WinState.Lost, player.winState)
 
+        player.winState = WinState.Playing
         game.performTouchInput { moveTo(inside) }
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals(WinState.Won, player.winState)
 
+        player.winState = WinState.Playing
         game.performTouchInput { up() }
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals(WinState.Lost, player.winState)

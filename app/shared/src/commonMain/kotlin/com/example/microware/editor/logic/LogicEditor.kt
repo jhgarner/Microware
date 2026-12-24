@@ -600,7 +600,7 @@ private fun EditableActionCard(
                         },
                     ) { time -> drawDirectionIcon(action.target, time) }
                 }
-                SpeedControl(action.speed) {
+                SpeedControl(action.speed, minSpeed = 0) {
                     it?.let { speed ->
                         onChange(Action.Move(action.mover, action.target, speed))
                     }
@@ -685,6 +685,7 @@ private fun Action.keepingParametersOf(trigger: Trigger): Action {
 private fun SpeedControl(
     speed: Int?,
     allowInfinity: Boolean = false,
+    minSpeed: Int = 1,
     onChange: (Int?) -> Unit,
 ) {
     IntegerSliderControl(
@@ -695,6 +696,7 @@ private fun SpeedControl(
         modifier = Modifier.padding(horizontal = 8.dp).landmark(Landmark.SpeedSlider),
         activeColor = Palette.Black,
         allowInfinity = allowInfinity,
+        minValue = minSpeed,
     )
 }
 

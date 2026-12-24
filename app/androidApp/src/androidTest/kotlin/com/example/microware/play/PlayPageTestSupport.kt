@@ -26,7 +26,6 @@ import com.example.microware.community.Community
 import com.example.microware.community.DurableId
 import com.example.microware.core.Model
 import com.example.microware.game.model.Action
-import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
@@ -73,32 +72,6 @@ internal fun tapWinGame(): Game {
     return Game(
         world = world,
         logics = persistentListOf(Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Win))),
-    )
-}
-
-internal fun survivalGame(escapeHazard: Boolean = true): Game {
-    val hazardTag = LogicTag(0)
-    val runnerTag = LogicTag(1)
-    val world = World()
-        .addObject(Obj(Offset.Zero, Sprite.solid(8, 8, Palette.Red), setOf(hazardTag)))
-        .addObject(Obj(Offset(16f, 0f), Sprite.solid(8, 8, Palette.Green), setOf(runnerTag)))
-
-    return Game(
-        world = world,
-        logics = persistentListOf(
-            Logic(
-                Trigger.Start,
-                listOf(
-                    Action.Win,
-                    Action.Move(
-                        TagFilter(runnerTag),
-                        if (escapeHazard) Direction.E else Direction.W,
-                        speed = 8,
-                    ),
-                ),
-            ),
-            Logic(Trigger.Collision(TagFilter(hazardTag), TagFilter(runnerTag)), listOf(Action.Lose)),
-        ),
     )
 }
 

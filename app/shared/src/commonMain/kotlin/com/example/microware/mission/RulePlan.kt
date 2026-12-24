@@ -14,17 +14,17 @@ import com.example.microware.guide.Landmark
 import com.example.microware.guide.Step
 
 /**
- * A logic to make: [trigger] running [actions]. Given a [minSpeed], the player picks any speed from
- * there up, so the game has to work at all of them. Otherwise the speed is left as it starts out.
+ * A logic to make: [trigger] running [actions]. Given a range of [speeds], the player picks any of
+ * them, so the game has to work at them all. Otherwise the speed is left as it starts out.
  * Its selectors must be tags, and only one of its actions can move something. The rules of a mission
  * are told apart by their triggers, so no two can share the same one.
  */
 internal class RulePlan(
     private val trigger: Trigger,
     private val actions: List<Action>,
-    private val minSpeed: Int? = null,
+    private val speeds: IntRange? = null,
 ) : MissionPart {
-    override val adjustable = setOfNotNull(Landmark.SpeedSlider.takeIf { minSpeed != null })
+    override val adjustable = setOfNotNull(Landmark.SpeedSlider.takeIf { speeds != null })
 
     override fun addTo(game: Game) = game.copy(logics = game.logics.adding(Logic(trigger, actions)))
 
@@ -42,8 +42,11 @@ internal class RulePlan(
 
         return when {
             current.direction != action.direction -> edit(Cue.Tap(Landmark.DirectionButton))
-            minSpeed != null && current.speed < minSpeed ->
-                edit(Cue.Slide(Landmark.SpeedSlider, fraction = if (minSpeed == Instant) .95f else .6f))
+            speeds != null && current.speed !in speeds -> edit(
+                Cue.Slide(Landmark.SpeedSlider, Landmark.SliderGoal),
+                Cue.Tap(Landmark.ZoomIn),
+                Cue.Tap(Landmark.ZoomOut),
+            ).copy(sliderGoal = speeds)
 
             else -> null
         }

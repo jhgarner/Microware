@@ -120,7 +120,7 @@ class PlayerPointerTest {
     fun contactChangesAfterTheDeadlineCannotChangeTheResult() {
         val tag = LogicTag(0)
         val player = playerWithObjects(
-            logics = pointerWinAndLose(tag),
+            logics = listOf(Logic(Trigger.Release(TagFilter(tag)), listOf(Action.Win))),
             positions = mapOf(tag to Offset.Zero),
         )
         player.press(Offset(0.5f, 0.5f))
@@ -129,8 +129,27 @@ class PlayerPointerTest {
         player.movePointer(null)
         player.release()
 
-        assertEquals(GameResult.Won, player.result)
-        assertEquals(WinState.Won, player.winState)
+        assertEquals(GameResult.Lost, player.result)
+        assertEquals(WinState.Playing, player.winState)
+    }
+
+    @Test
+    fun touchesDoNothingOnceTheGameIsWonOrLost() {
+        for (outcome in listOf(Action.Win, Action.Lose)) {
+            val tag = LogicTag(0)
+            val moveAway = Action.Move(TagFilter(tag), Direction.E, speed = 5)
+            val player = playerWithObjects(
+                logics = listOf(
+                    Logic(Trigger.Press(TagFilter(tag)), listOf(outcome)),
+                    Logic(Trigger.Release(TagFilter(tag)), listOf(moveAway)),
+                ),
+                positions = mapOf(tag to Offset.Zero),
+            )
+            player.press(Offset(0.5f, 0.5f))
+            player.release()
+
+            assertEquals(Offset.Zero, player.tagged(tag).velocity)
+        }
     }
 
     private fun pointerWinAndLose(tag: LogicTag) = listOf(

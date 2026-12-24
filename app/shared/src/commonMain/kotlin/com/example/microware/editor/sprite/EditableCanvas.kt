@@ -250,10 +250,15 @@ private fun Content(
     selectionState: MutableState<FloatingSelection?>,
     commit: (Sprite) -> Unit,
 ) {
+    val isBlank = sprite.isFullyTransparent()
+    val landmark = when (selectedTool) {
+        SpriteEditorTool.Select -> Landmark.SelectionCanvas(isBlank)
+        else -> Landmark.DrawingCanvas(isBlank)
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .landmark(Landmark.DrawingCanvas(isBlank = sprite.isFullyTransparent()))
+            .landmark(landmark)
             .onSizeChanged { viewportSizeState.value = it },
     ) {
         BackgroundCanvas(

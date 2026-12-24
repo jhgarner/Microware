@@ -76,9 +76,7 @@ internal fun DrawScope.drawDragHint(from: Offset, to: Offset, t: Float, holds: B
 }
 
 /** A slider's track runs low within it, beneath the buttons that zoom in and out. */
-internal fun Rect.alongSlider(fraction: Float) = Offset(left + width * fraction, top + height * .75f)
-
-internal const val SlideStart = .3f
+internal val Rect.slideStart: Offset get() = Offset(left + width * .3f, top + height * .75f)
 
 internal fun DrawScope.drawScribbleHint(target: Rect, t: Float) {
     val angle = t * 2 * PI.toFloat()

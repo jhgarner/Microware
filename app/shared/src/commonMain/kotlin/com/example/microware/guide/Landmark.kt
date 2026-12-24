@@ -27,6 +27,9 @@ sealed interface Landmark {
     data object CloseLibrary : Landmark
 
     data class DrawingCanvas(val isBlank: Boolean) : Landmark
+
+    /** Takes the place of the [DrawingCanvas] while the tool in hand selects instead of draws. */
+    data class SelectionCanvas(val isBlank: Boolean) : Landmark
     data class DrawingTool(val tool: SpriteEditorTool) : Landmark
     data object DrawingOptions : Landmark
     data object DrawingHistory : Landmark
@@ -50,6 +53,11 @@ sealed interface Landmark {
     data object DestinationTags : Landmark
     data object DirectionButton : Landmark
     data object SpeedSlider : Landmark
+
+    /** The part of a slider's track to aim for, or else the button that brings it within reach. */
+    data object SliderGoal : Landmark
+    data object ZoomIn : Landmark
+    data object ZoomOut : Landmark
     data class TagOption(val tag: LogicTag) : Landmark
 
     data object RunningGame : Landmark

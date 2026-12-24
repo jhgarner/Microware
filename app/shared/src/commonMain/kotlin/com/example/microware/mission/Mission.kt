@@ -59,4 +59,4 @@ private fun Game.without(other: Game) = copy(
     logics = logics.removeAll { it in other.logics },
 )
 
-val Missions = listOf(MoveToMission, ArrowMission, HideMission)
+val Missions = listOf(MoveToMission, ArrowMission, HideMission, SpaceMission)

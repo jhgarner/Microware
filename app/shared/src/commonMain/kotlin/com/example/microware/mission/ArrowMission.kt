@@ -75,7 +75,7 @@ private val DriftAcross = RulePlan(
 private val Shoot = RulePlan(
     trigger = Trigger.Release(TagFilter(TagBow.tag)),
     actions = listOf(Action.Move(TagFilter(Arrow.tag), Direction.N, speed = 300)),
-    minSpeed = 200,
+    speeds = 200..600,
 )
 
 private val HitTarget = RulePlan(

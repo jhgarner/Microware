@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.SpriteBounds
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.landmark
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.StackScope
@@ -43,7 +45,7 @@ internal fun StackScope.SelectionOptions(
     onDeselect: () -> Unit,
     onChange: (FloatingSelection) -> Unit,
 ) {
-    AlongToolbar(Modifier.fillBreadth()) {
+    AlongToolbar(Modifier.fillBreadth().landmark(Landmark.DrawingOptions)) {
         SelectionButton(
             description = "Deselect",
             onClick = onDeselect.takeIf { selection != null },

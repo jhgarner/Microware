@@ -21,8 +21,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.runtime.mutableStateListOf
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
-import com.example.microware.game.runtime.GameResult
-import com.example.microware.game.runtime.Player
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -81,15 +79,6 @@ class PlayPageTest {
         composeRule.mainClock.advanceTimeBy(3_200L)
         composeRule.onNodeWithTag("play-phase").assertStateDescription("feedback")
         composeRule.onNodeWithTag("play-score").assertStateDescription("1")
-    }
-
-    @Test
-    fun survivalGameWinsOnlyWhenRunnerAvoidsCollision() {
-        val survived = Player(survivalGame()).apply { advance(3_000L) }
-        val collided = Player(survivalGame(escapeHazard = false)).apply { advance(3_000L) }
-
-        assertEquals(GameResult.Won, survived.result)
-        assertEquals(GameResult.Lost, collided.result)
     }
 
     @Test

@@ -86,7 +86,7 @@ private val FrontTiger = CopyPlan(
 private val Hide = RulePlan(
     trigger = Trigger.Start,
     actions = listOf(Action.MoveWithin(TagFilter(Tiger.tag), TagFilter(TagVines.tag), speed = null)),
-    minSpeed = Instant,
+    speeds = Instant..Instant,
 )
 
 private val Reveal = RulePlan(
@@ -95,7 +95,7 @@ private val Reveal = RulePlan(
         Action.MoveTo(TagFilter(FrontTiger.tag), TagFilter(Tiger.tag), speed = null),
         Action.Win,
     ),
-    minSpeed = Instant,
+    speeds = Instant..Instant,
 )
 
 /**
