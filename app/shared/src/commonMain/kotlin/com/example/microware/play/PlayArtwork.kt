@@ -1,5 +1,6 @@
 package com.example.microware.play
 
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,7 +16,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.microware.Palette
+import com.example.microware.ui.icons.Animated
+import com.example.microware.ui.icons.Icon
 import com.example.microware.ui.icons.within
 import kotlin.math.PI
 import kotlin.math.min
@@ -104,26 +108,37 @@ internal fun DrawScope.drawPauseIcon() {
     }
 }
 
-internal fun DrawScope.drawReplayIcon(t: Float) {
-    rotate(t * 360f) {
-        drawArc(
-            Palette.Cyan.color,
-            35f,
-            280f,
-            false,
-            Offset(size.width * .18f, size.height * .18f),
-            Size(size.width * .64f, size.height * .64f),
-            style = Stroke(size.minDimension * .10f, cap = StrokeCap.Round),
-        )
-        val arrow = Path().apply {
-            moveTo(size.width * .68f, size.height * .10f)
-            lineTo(size.width * .92f, size.height * .34f)
-            lineTo(size.width * .60f, size.height * .40f)
-            close()
-        }
-        drawPath(arrow, Palette.Navy.color)
+/** An arrow circling back to its start, which spins the way it points. */
+internal fun DrawScope.drawReplayIcon(t: Float) = rotate(-360f * EaseInOut.transform(t)) {
+    val radius = size.minDimension * .32f
+    drawArc(
+        color = Palette.Navy.color,
+        startAngle = -90f,
+        sweepAngle = 270f,
+        useCenter = false,
+        topLeft = center - Offset(radius, radius),
+        size = Size(radius * 2, radius * 2),
+        style = Stroke(size.minDimension * .10f, cap = StrokeCap.Round),
+    )
+    val top = center.y - radius
+    val headLength = size.minDimension * .22f
+    val headHalfWidth = size.minDimension * .16f
+    val arrowhead = Path().apply {
+        moveTo(center.x, top - headHalfWidth)
+        lineTo(center.x - headLength, top)
+        lineTo(center.x, top + headHalfWidth)
+        close()
     }
+    drawPath(arrowhead, Palette.Navy.color)
 }
+
+@Preview
+@Composable
+fun ReplayIconPreview() = Icon { drawReplayIcon(0f) }
+
+@Preview
+@Composable
+fun ReplayAnimationPreview() = Animated { drawReplayIcon(it) }
 
 internal fun DrawScope.drawSpeedIcon(arrowCount: Int, t: Float = 0f) {
     val pulse = 1f + sin(t * PI.toFloat()) * .12f

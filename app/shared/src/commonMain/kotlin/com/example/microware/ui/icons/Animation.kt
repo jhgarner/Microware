@@ -5,6 +5,11 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.util.lerp
+import kotlin.math.PI
+import kotlin.math.sin
+
+/** Rises from 0 to 1 and falls back again as [progress] goes from 0 to 1. */
+internal fun bounce(progress: Float) = sin(progress * PI).toFloat()
 
 data class Frame<T>(
     val start: T,

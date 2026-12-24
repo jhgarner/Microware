@@ -13,11 +13,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
+import com.example.microware.ui.icons.bounce
+import com.example.microware.ui.icons.drawCross
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-private fun bounce(progress: Float) = sin(progress * PI).toFloat()
 
 private fun DrawScope.dashedSquare(color: Color, inset: Float) {
     drawRect(
@@ -40,23 +40,7 @@ internal fun DrawScope.drawSelectToolIcon() {
 internal fun DrawScope.drawDeselectIcon(progress: Float) {
     scale(1f - bounce(progress) * .25f) {
         dashedSquare(Palette.Navy.color, inset = .15f)
-        val stroke = 3.dp.toPx()
-        val near = .35f
-        val far = .65f
-        drawLine(
-            Palette.Red.color,
-            Offset(size.width * near, size.height * near),
-            Offset(size.width * far, size.height * far),
-            stroke,
-            StrokeCap.Round,
-        )
-        drawLine(
-            Palette.Red.color,
-            Offset(size.width * far, size.height * near),
-            Offset(size.width * near, size.height * far),
-            stroke,
-            StrokeCap.Round,
-        )
+        drawCross()
     }
 }
 

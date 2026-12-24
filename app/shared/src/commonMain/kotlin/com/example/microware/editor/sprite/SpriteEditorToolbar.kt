@@ -11,17 +11,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.editor.sprite.selection.drawSelectToolIcon
@@ -30,9 +29,15 @@ import com.example.microware.game.sprite.tiled
 import com.example.microware.game.sprite.transparent
 import com.example.microware.guide.Landmark
 import com.example.microware.guide.landmark
-import com.example.microware.ui.icons.resizeIcon
+import com.example.microware.ui.components.IconButton
+import com.example.microware.ui.icons.drawBucketIcon
+import com.example.microware.ui.icons.drawCheckIcon
+import com.example.microware.ui.icons.drawPencilIcon
+import com.example.microware.ui.icons.drawResetSizeIcon
+import com.example.microware.ui.icons.drawResizeIcon
 import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.StackScope
+import com.example.microware.ui.layout.TowardToolbar
 import com.example.microware.ui.layout.scrollAlongToolbar
 
 enum class SpriteEditorTool {
@@ -67,23 +72,10 @@ fun StackScope.SpriteToolPicker(
             ) {
                 Canvas(Modifier.fillMaxSize().padding(10.dp)) {
                     when (tool) {
-                        SpriteEditorTool.Pen -> {
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(size.width * 0.25f, size.height * 0.75f),
-                                end = Offset(size.width * 0.75f, size.height * 0.25f),
-                                strokeWidth = 5.dp.toPx(),
-                            )
-                            drawCircle(
-                                color = Color.Black,
-                                radius = 3.dp.toPx(),
-                                center = Offset(size.width * 0.22f, size.height * 0.78f),
-                            )
-                        }
-
-                        SpriteEditorTool.Bucket -> drawBucketToolIcon()
+                        SpriteEditorTool.Pen -> drawPencilIcon()
+                        SpriteEditorTool.Bucket -> drawBucketIcon()
                         SpriteEditorTool.Select -> drawSelectToolIcon()
-                        SpriteEditorTool.Resize -> resizeIcon()
+                        SpriteEditorTool.Resize -> drawResizeIcon()
                         SpriteEditorTool.Position -> {
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val radius = size.minDimension * .42f
@@ -114,34 +106,6 @@ fun StackScope.SpriteToolPicker(
             }
         }
     }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBucketToolIcon() {
-    val bucket = Path().apply {
-        moveTo(size.width * .25f, size.height * .38f)
-        lineTo(size.width * .75f, size.height * .38f)
-        lineTo(size.width * .63f, size.height * .82f)
-        lineTo(size.width * .37f, size.height * .82f)
-        close()
-    }
-    drawPath(bucket, Palette.Navy.color)
-    drawLine(
-        color = Color.Black,
-        start = Offset(size.width * .32f, size.height * .34f),
-        end = Offset(size.width * .50f, size.height * .15f),
-        strokeWidth = 2.dp.toPx(),
-    )
-    drawLine(
-        color = Color.Black,
-        start = Offset(size.width * .50f, size.height * .15f),
-        end = Offset(size.width * .68f, size.height * .34f),
-        strokeWidth = 2.dp.toPx(),
-    )
-    drawCircle(
-        color = Palette.Cyan.color,
-        radius = size.minDimension * .10f,
-        center = Offset(size.width * .72f, size.height * .25f),
-    )
 }
 
 /** A tool that shrinks when there isn't room for every tool. */
@@ -225,19 +189,35 @@ fun StackScope.ResizeOptions(
     onConfirm: () -> Unit,
 ) {
     AlongToolbar(Modifier.fillBreadth()) {
-        Button(
+        IconButton(
+            description = "Reset size",
+            modifier = Modifier.size(56.dp),
+            enabled = canReset,
             onClick = onReset,
+        ) { drawResetSizeIcon(it) }
+        IconButton(
+            description = "Confirm size",
+            modifier = Modifier.size(56.dp),
             enabled = canReset,
-            modifier = Modifier.padding(4.dp),
-        ) {
-            Text("Reset")
-        }
-        Button(
             onClick = onConfirm,
-            enabled = canReset,
-            modifier = Modifier.padding(4.dp),
-        ) {
-            Text("✓ Confirm")
-        }
+        ) { drawCheckIcon() }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+fun SpriteToolPickerPreview() {
+    TowardToolbar(Modifier.background(Palette.OffWhite.color)) {
+        SpriteToolPicker(selectedTool = SpriteEditorTool.Pen, onSelectTool = {})
+        SpriteToolPicker(selectedTool = SpriteEditorTool.Bucket, onSelectTool = {})
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+fun ResizeOptionsPreview() {
+    TowardToolbar(Modifier.background(Palette.OffWhite.color)) {
+        ResizeOptions(canReset = false, onReset = {}, onConfirm = {})
+        ResizeOptions(canReset = true, onReset = {}, onConfirm = {})
     }
 }

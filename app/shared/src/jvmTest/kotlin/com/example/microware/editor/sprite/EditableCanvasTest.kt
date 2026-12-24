@@ -10,7 +10,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -75,13 +74,13 @@ class EditableCanvasTest {
 
     /** The sprite starts out filling the canvas from side to side, with a handle on its left edge. */
     private fun moveLeftEdge(columns: Int) {
-        val canvasHeight = composeRule.onNodeWithText("Reset").fetchSemanticsNode().boundsInRoot.top
+        val canvasHeight = composeRule.onNodeWithContentDescription("Reset size").fetchSemanticsNode().boundsInRoot.top
         val leftHandle = Offset(1f, canvasHeight / 2f)
         val columnWidth = 360f / sprite.value.width
         composeRule.onRoot().performTouchInput {
             swipe(leftHandle, leftHandle + Offset(columns * columnWidth, 0f), durationMillis = 200)
         }
-        composeRule.onNodeWithText("✓ Confirm").performClick()
+        composeRule.onNodeWithContentDescription("Confirm size").performClick()
         composeRule.waitForIdle()
     }
 
