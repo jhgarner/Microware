@@ -3,6 +3,7 @@ package com.example.microware.game.model
 import androidx.compose.ui.geometry.Offset
 import com.example.microware.game.sprite.MaxSpriteHeight
 import com.example.microware.game.sprite.MaxSpriteWidth
+import com.example.microware.util.upserting
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -13,31 +14,12 @@ const val WorldHeight = MaxSpriteHeight
 data class World(
     val objects: PersistentList<Obj> = persistentListOf(),
 ) {
-    fun updateObject(newObj: Obj): World {
-        return copy(
-            objects = objects.map { obj ->
-                if (obj.id != newObj.id) {
-                    obj
-                } else {
-                    val maxX = (WorldWidth - newObj.sprite.width).coerceAtLeast(0).toFloat()
-                    val maxY = (WorldHeight - newObj.sprite.height).coerceAtLeast(0).toFloat()
-                    newObj.copy(
-                        offset = Offset(
-                            (newObj.offset.x).coerceIn(0f, maxX),
-                            (newObj.offset.y).coerceIn(0f, maxY),
-                        ),
-                    )
-                }
-            }.toPersistentList(),
-        )
-    }
+    fun updateObject(newObj: Obj): World = copy(
+        objects = objects.map { obj -> if (obj.id == newObj.id) clamped(newObj) else obj }.toPersistentList(),
+    )
 
     fun addObject(obj: Obj): World = copy(objects = objects.adding(clamped(obj)))
-    fun upsertObject(obj: Obj): World {
-        return objects.indexOfFirst { obj.id == it.id }.takeIf { it >= 0 }?.let {
-            updateObject(obj)
-        } ?: addObject(obj)
-    }
+    fun upsertObject(obj: Obj): World = copy(objects = objects.upserting(clamped(obj)))
 
     val usedTags: Set<LogicTag> get() = objects.flatMapTo(mutableSetOf()) { it.tags }
 

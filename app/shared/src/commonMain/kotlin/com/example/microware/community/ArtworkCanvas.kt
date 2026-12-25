@@ -5,23 +5,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.editor.sprite.SpriteEditorTool
 import com.example.microware.game.sprite.Sprite
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.util.Id
 import com.example.microware.util.attempt
 import kotlinx.coroutines.launch
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** How the owner of some community artwork draws on it and saves what they drew. */
 internal class ArtworkEditing(val edit: (Sprite) -> Unit, val save: suspend () -> Unit)
@@ -51,26 +50,20 @@ internal fun ArtworkCanvas(
 }
 
 @Composable
-private fun SaveButton(save: suspend () -> Unit) {
+internal fun SaveButton(save: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     IconButton(
         description = "Save",
         modifier = Modifier.size(64.dp),
-        onClick = { scope.launch { attempt(save) } },
+        onClick = {
+            if (!saving) {
+                saving = true
+                scope.launch {
+                    attempt(save)
+                    saving = false
+                }
+            }
+        },
     ) { drawSaveIcon(it) }
-}
-
-internal fun DrawScope.drawFitted(sprite: Sprite) {
-    val scale = min(size.width / sprite.width, size.height / sprite.height)
-    val width = (sprite.width * scale).roundToInt()
-    val height = (sprite.height * scale).roundToInt()
-    drawImage(
-        image = sprite.bitmap,
-        dstOffset = IntOffset(
-            ((size.width - width) / 2f).roundToInt(),
-            ((size.height - height) / 2f).roundToInt(),
-        ),
-        dstSize = IntSize(width, height),
-        filterQuality = FilterQuality.None,
-    )
 }

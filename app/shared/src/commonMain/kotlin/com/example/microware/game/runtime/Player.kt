@@ -1,33 +1,9 @@
 package com.example.microware.game.runtime
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import com.example.microware.Palette
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
@@ -37,11 +13,6 @@ import com.example.microware.game.model.Parameter
 import com.example.microware.game.model.Selector
 import com.example.microware.game.model.TagFilter
 import com.example.microware.game.model.Trigger
-import com.example.microware.game.model.WorldHeight
-import com.example.microware.game.model.WorldWidth
-import com.example.microware.game.sprite.scaled
-import com.example.microware.ui.layout.insets
-import kotlin.math.min
 import kotlin.random.Random
 
 class Player(
@@ -57,10 +28,6 @@ class Player(
     private var touchedObjects: Set<ObjectState> = emptySet()
     private var overlaps: Set<Overlap> = emptySet()
     private var fractionalElapsedMs = 0.0
-    private var hasDeliveredResult = false
-    private var cachedScale = Float.NaN
-    private var cachedBackground: ImageBitmap? = null
-    private var scaledBitmaps: List<ImageBitmap> = emptyList()
 
     constructor(game: Game, random: Random = Random.Default) : this(
         logics = game.logics,
@@ -279,137 +246,6 @@ class Player(
         )
     }
 
-    @Composable
-    fun PlayGame(
-        active: Boolean = true,
-        speed: Float = 1f,
-        modifier: Modifier = Modifier,
-        applyInsets: Boolean = true,
-        onFinished: (GameResult) -> Unit = {},
-    ) {
-        var frameTime by remember(this@Player) { mutableStateOf(0L) }
-        var canvasSize by remember(this@Player) { mutableStateOf(IntSize.Zero) }
-        val latestOnFinished by rememberUpdatedState(onFinished)
-
-        LaunchedEffect(this@Player, active, speed) {
-            if (!active || hasDeliveredResult) return@LaunchedEffect
-
-            var previousFrame = withFrameMillis { it }
-            frameTime = previousFrame
-
-            while (result == null) {
-                val currentFrame = withFrameMillis { it }
-                val delta = (currentFrame - previousFrame).coerceAtLeast(0L)
-                advance(delta, speed)
-                previousFrame = currentFrame
-                frameTime = currentFrame
-
-                result?.let { finishedResult ->
-                    hasDeliveredResult = true
-                    latestOnFinished(finishedResult)
-                }
-            }
-        }
-
-        Canvas(
-            modifier = modifier
-                .fillMaxSize()
-                .then(
-                    if (applyInsets) {
-                        Modifier.padding(
-                            start = insets.leftDp(),
-                            top = insets.topDp(),
-                            end = insets.rightDp(),
-                            bottom = insets.bottomDp(),
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .clipToBounds()
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(this@Player, canvasSize, active) {
-                    if (active) {
-                        try {
-                            awaitEachGesture {
-                                val down = awaitFirstDown()
-                                down.consume()
-                                movePointer(gameLocation(down.position, canvasSize))
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val pointer = event.changes.first { it.id == down.id }
-                                    if (pointer.pressed) {
-                                        movePointer(gameLocation(pointer.position, canvasSize))
-                                    } else {
-                                        release()
-                                    }
-                                    pointer.consume()
-                                } while (pointer.pressed)
-                            }
-                        } finally {
-                            release()
-                        }
-                    }
-                },
-        ) {
-            val elapsed = if (frameTime >= 0L) timeMs else 0L
-            draw()
-            drawTimerBorder(
-                progress = (elapsed.toFloat() / GameDurationMillis).coerceIn(0f, 1f),
-                color = when (winState) {
-                    WinState.Playing if timeMs >= GameDurationMillis -> {
-                        Palette.Red.color
-                    }
-
-                    WinState.Playing -> Palette.Yellow.color
-                    WinState.Won -> Palette.Green.color
-                    WinState.Lost -> Palette.Red.color
-                },
-            )
-        }
-    }
-
-    fun DrawScope.draw() {
-        val frame = gameFrame(size)
-        if (frame.scale <= 0f) return
-
-        updateBitmapCache(frame.scale)
-        cachedBackground?.let { drawImage(it, topLeft = frame.origin) }
-        clipRect(
-            left = frame.rect.left,
-            top = frame.rect.top,
-            right = frame.rect.right,
-            bottom = frame.rect.bottom,
-        ) {
-            objects.forEachIndexed { index, objectState ->
-                drawImage(
-                    scaledBitmaps[index],
-                    topLeft = frame.origin + objectState.offset * frame.scale,
-                )
-            }
-        }
-    }
-
-    private fun gameLocation(location: Offset, canvasSize: IntSize): Offset? {
-        val frame = gameFrame(Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()))
-        if (frame.scale <= 0f || !frame.rect.contains(location)) return null
-        return (location - frame.origin) / frame.scale
-    }
-
-    private fun updateBitmapCache(scale: Float) {
-        if (cachedScale == scale) return
-        cachedScale = scale
-        scaledBitmaps = objects.map { scaledBitmap(it.bitmap, scale) }
-    }
-
-    private fun scaledBitmap(bitmap: ImageBitmap, scale: Float): ImageBitmap {
-        return scaled(
-            bitmap = bitmap,
-            width = (bitmap.width * scale).toInt().coerceAtLeast(1),
-            height = (bitmap.height * scale).toInt().coerceAtLeast(1),
-        )
-    }
-
     companion object {
         internal const val GameDurationMillis = 3_000L
         private const val MaxSimulationStepMillis = 4L
@@ -424,77 +260,6 @@ private data class Overlap(val first: ObjectState, val second: ObjectState) {
         first -> second
         second -> first
         else -> null
-    }
-}
-
-private data class GameFrame(
-    val origin: Offset,
-    val size: Size,
-    val scale: Float,
-) {
-    val rect: Rect get() = Rect(origin, size)
-}
-
-private fun gameFrame(canvasSize: Size): GameFrame {
-    val scale = min(
-        canvasSize.width / WorldWidth,
-        canvasSize.height / WorldHeight,
-    )
-    val renderedSize = Size(WorldWidth * scale, WorldHeight * scale)
-    return GameFrame(
-        origin = Offset(
-            (canvasSize.width - renderedSize.width) / 2f,
-            (canvasSize.height - renderedSize.height) / 2f,
-        ),
-        size = renderedSize,
-        scale = scale,
-    )
-}
-
-private fun DrawScope.drawTimerBorder(progress: Float, color: Color) {
-    val frame = gameFrame(size)
-    if (frame.scale <= 0f) return
-
-    val strokeWidth = 4.dp.toPx()
-    val left = frame.rect.left + strokeWidth / 2f
-    val top = frame.rect.top + strokeWidth / 2f
-    val right = frame.rect.right - strokeWidth / 2f
-    val bottom = frame.rect.bottom - strokeWidth / 2f
-    val points = listOf(
-        Offset((left + right) / 2f, top),
-        Offset(left, top),
-        Offset(left, bottom),
-        Offset(right, bottom),
-        Offset(right, top),
-        Offset((left + right) / 2f, top),
-    )
-    val lengths = points.zipWithNext { start, end -> (end - start).getDistance() }
-
-    for ((start, end) in points.zipWithNext()) {
-        drawLine(
-            color = Palette.Black.color,
-            start = start,
-            end = end,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Butt,
-        )
-    }
-
-    var remaining = lengths.sum() * progress
-    for (index in lengths.indices) {
-        if (remaining <= 0f) break
-        val start = points[index]
-        val end = points[index + 1]
-        val length = lengths[index]
-        val segmentProgress = (remaining / length).coerceAtMost(1f)
-        drawLine(
-            color = color,
-            start = start,
-            end = start + (end - start) * segmentProgress,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Butt,
-        )
-        remaining -= length
     }
 }
 

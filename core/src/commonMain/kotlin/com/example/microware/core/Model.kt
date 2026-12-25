@@ -128,19 +128,4 @@ object Model {
             validateBanner(banner.width, banner.height)
         }
     }
-
-    @Serializable
-    class Community(
-        val id: Long,
-        val code: Long,
-        val icon: Sprite,
-        val banner: Sprite,
-        val experiences: List<Experience>,
-    ) {
-        init {
-            validateAvatar(icon.width, icon.height)
-            validateBanner(banner.width, banner.height)
-            require(experiences.size < 300)
-        }
-    }
 }

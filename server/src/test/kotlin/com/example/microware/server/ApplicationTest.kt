@@ -34,7 +34,7 @@ class ApplicationTest {
         val (admin, user) = List(2) { Uuid.random() }
         transaction {
             SchemaUtils.create(Tables.User, Tables.Admin)
-            Tables.Admin.insert { it[this.user] = Dao.createUser(admin) }
+            Tables.Admin.insert { it[this.user] = Users.createUser(admin) }
         }
 
         suspend fun versionCheck(uuid: Uuid) = client.request("/version") {

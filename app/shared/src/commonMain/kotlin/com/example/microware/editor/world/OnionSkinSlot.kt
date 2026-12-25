@@ -47,6 +47,7 @@ import androidx.compose.ui.zIndex
 import com.example.microware.Palette
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.ui.components.DrawerHandleZIndex
 import com.example.microware.ui.components.HandleMorphDurationMillis
 import com.example.microware.ui.components.HandleSize
@@ -165,7 +166,7 @@ private fun SlotBody(held: Obj?, outline: Palette) {
                 contentKey = { it?.id },
             ) { shown ->
                 Canvas(Modifier.fillMaxSize().padding(3.dp)) {
-                    if (shown == null) drawOnionIcon(outline.color) else drawSpriteFit(shown.sprite)
+                    if (shown == null) drawOnionIcon(outline.color) else drawFitted(shown.sprite)
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.example.microware.server
 
 import com.example.microware.core.Model.Sprite
+import com.example.microware.core.PackedPixels
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import org.jetbrains.exposed.v1.core.Op
@@ -19,7 +20,9 @@ import org.jetbrains.exposed.v1.jdbc.select
  * image is stored once however many objects, banners and avatars use it.
  */
 internal object Sprites {
+    /** Players would fail to draw a malformed sprite, so none are stored. */
     fun intern(sprite: Sprite): EntityID<Long> {
+        PackedPixels.fromBytes(sprite.width, sprite.height, sprite.pixels)
         val digest = sprite.contentHash()
         Tables.Sprite.insertIgnore {
             it[hash] = digest

@@ -35,6 +35,7 @@ import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.icons.drawSaveIcon
 import com.example.microware.ui.icons.drawTrashIcon
 import com.example.microware.ui.layout.insets
+import com.example.microware.util.attempt
 import com.example.microware.util.produceLoadable
 
 @Composable
@@ -44,7 +45,7 @@ internal fun PublishGame(game: Game, publisher: GamePublisher) {
 
     LaunchedEffect(publisher.finishedRequests, game.dbId) {
         if (game.dbId != null) {
-            publishedAt = runCatching { publishedAt(game.dbId).toSet() }.getOrElse { setOf() }
+            publishedAt = attempt { publishedAt(game.dbId).toSet() }.orEmpty()
         }
     }
 

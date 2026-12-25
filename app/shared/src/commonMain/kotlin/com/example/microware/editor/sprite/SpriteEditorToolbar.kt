@@ -4,11 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
@@ -36,9 +37,10 @@ import com.example.microware.ui.icons.drawPencilIcon
 import com.example.microware.ui.icons.drawResetSizeIcon
 import com.example.microware.ui.icons.drawResizeIcon
 import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.EndRoom
+import com.example.microware.ui.layout.PeekingBar
 import com.example.microware.ui.layout.StackScope
 import com.example.microware.ui.layout.TowardToolbar
-import com.example.microware.ui.layout.scrollAlongToolbar
 
 enum class SpriteEditorTool {
     Pen,
@@ -130,7 +132,7 @@ private fun StackScope.ToolButton(
             contentColor = Color.Black,
         ),
         shape = RectangleShape,
-        border = BorderStroke(2.dp, if (selected) Color.Black else Palette.LightGray.color),
+        border = BorderStroke(2.dp, Color.Black),
         contentPadding = PaddingValues(0.dp),
     ) {
         content()
@@ -142,12 +144,11 @@ fun SpriteColorPicker(
     selectedColor: Palette,
     onSelectColor: (Palette) -> Unit,
     modifier: Modifier = Modifier,
+    bleed: EndRoom = EndRoom(),
 ) {
-    AlongToolbar(modifier.scrollAlongToolbar(rememberScrollState())) {
-        for (color in Palette.entries) {
-            ColorPickerButton(color, selectedColor == color) {
-                onSelectColor(color)
-            }
+    PeekingBar(Palette.entries, itemSize = 48.dp, modifier, bleed) { color ->
+        ColorPickerButton(color, selectedColor == color) {
+            onSelectColor(color)
         }
     }
 }
@@ -210,6 +211,16 @@ fun SpriteToolPickerPreview() {
     TowardToolbar(Modifier.background(Palette.OffWhite.color)) {
         SpriteToolPicker(selectedTool = SpriteEditorTool.Pen, onSelectTool = {})
         SpriteToolPicker(selectedTool = SpriteEditorTool.Bucket, onSelectTool = {})
+    }
+}
+
+@Preview
+@Composable
+fun SpriteColorPickerPreview() {
+    Column(Modifier.background(Palette.OffWhite.color)) {
+        for (width in listOf(280.dp, 312.dp, 360.dp, 411.dp, 840.dp)) {
+            SpriteColorPicker(Palette.Navy, {}, Modifier.width(width))
+        }
     }
 }
 

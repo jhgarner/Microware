@@ -19,9 +19,10 @@ import com.example.microware.core.BannerWidth
 import com.example.microware.core.Model
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.Sprite.Companion.load
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.ui.components.IconButton
-import com.example.microware.ui.icons.drawQrCode
 import com.example.microware.ui.icons.drawPlayIcon
+import com.example.microware.ui.icons.drawQrCode
 import com.example.microware.ui.icons.drawUserIcon
 import com.example.microware.ui.layout.StackScope
 import com.example.microware.ui.layout.TowardToolbar

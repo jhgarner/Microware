@@ -1,9 +1,5 @@
 package com.example.microware.community
 
-import com.example.microware.ui.components.Handle
-import com.example.microware.ui.components.Toolbar
-import com.example.microware.ui.components.rememberToolbarState
-import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,10 +12,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.getExperienceMetadatas
 import com.example.microware.ui.components.Grid
+import com.example.microware.ui.components.Handle
 import com.example.microware.ui.components.HandleSize
 import com.example.microware.ui.components.LoadingContent
+import com.example.microware.ui.components.Toolbar
+import com.example.microware.ui.components.rememberToolbarState
+import com.example.microware.ui.components.toolbarClearance
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.util.insetPadding

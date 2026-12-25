@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -25,9 +26,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 
 /**
  * The side of the screen the toolbar runs along: the bottom of a tall screen, or the right of a
@@ -124,6 +127,50 @@ fun DpSize.besideControls(thickness: Dp): DpSize = when (LocalToolbarSide.curren
     ToolbarSide.Bottom -> copy(height = height - thickness)
     ToolbarSide.Right -> copy(width = width - thickness)
 }
+
+/** Room at the two ends of something running [AlongToolbar]. */
+data class EndRoom(val start: Dp = 0.dp, val end: Dp = 0.dp)
+
+/** The screen's insets at the ends of the toolbar. */
+@Composable
+fun Insets.endRoom(): EndRoom = when (LocalToolbarSide.current) {
+    ToolbarSide.Bottom -> EndRoom(leftDp(), rightDp())
+    ToolbarSide.Right -> EndRoom(topDp(), bottomDp())
+}
+
+@Composable
+fun Modifier.paddingAlongToolbar(room: EndRoom): Modifier = when (LocalToolbarSide.current) {
+    ToolbarSide.Bottom -> padding(start = room.start, end = room.end)
+    ToolbarSide.Right -> padding(top = room.start, bottom = room.end)
+}
+
+/** Stretches past both ends into the [room] there, without taking up any more space in the layout. */
+@Composable
+fun Modifier.bleedAlongToolbar(room: EndRoom): Modifier {
+    val side = LocalToolbarSide.current
+    return layout { measurable, constraints ->
+        val start = room.start.roundToPx()
+        val bleed = start + room.end.roundToPx()
+        when (side) {
+            ToolbarSide.Bottom -> {
+                val placeable = measurable.measure(constraints.offset(horizontal = bleed))
+                layout(placeable.width - bleed, placeable.height) { placeable.place(-start, 0) }
+            }
+
+            ToolbarSide.Right -> {
+                val placeable = measurable.measure(constraints.offset(vertical = bleed))
+                layout(placeable.width, placeable.height - bleed) { placeable.place(0, -start) }
+            }
+        }
+    }
+}
+
+/** The room there is [AlongToolbar]. */
+val BoxWithConstraintsScope.lengthAlongToolbar: Dp
+    @Composable get() = when (LocalToolbarSide.current) {
+        ToolbarSide.Bottom -> maxWidth
+        ToolbarSide.Right -> maxHeight
+    }
 
 /** Scrolls content laid out [AlongToolbar] the way it runs. */
 @Composable

@@ -20,17 +20,11 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.query
 import io.ktor.server.routing.routing
-import org.h2.tools.Server
-import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.isNull
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
-import org.jetbrains.exposed.v1.jdbc.SchemaUtils
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.uuid.Uuid
+import org.h2.tools.Server
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 fun main() {
     prepareDb()
@@ -50,17 +44,19 @@ private fun prepareDb() {
         driver = "org.h2.Driver",
     )
     transaction {
-        SchemaUtils.create(Tables.Sprite)
-        SchemaUtils.create(Tables.User)
-        SchemaUtils.create(Tables.Admin)
-        SchemaUtils.create(Tables.Community)
-        SchemaUtils.create(Tables.CommunityUserJoin)
-        SchemaUtils.create(Tables.Experience)
-        SchemaUtils.create(Tables.ExperienceGameJoin)
-        SchemaUtils.create(Tables.Game)
-        SchemaUtils.create(Tables.Trigger)
-        SchemaUtils.create(Tables.Action)
-        SchemaUtils.create(Tables.Obj)
+        SchemaUtils.create(
+            Tables.Sprite,
+            Tables.User,
+            Tables.Admin,
+            Tables.Community,
+            Tables.CommunityUserJoin,
+            Tables.Experience,
+            Tables.ExperienceGameJoin,
+            Tables.Game,
+            Tables.Trigger,
+            Tables.Action,
+            Tables.Obj,
+        )
     }
     migrateExperienceFlags()
     migrateTagSets()
@@ -69,163 +65,12 @@ private fun prepareDb() {
     migrateCommunityOwners()
 }
 
-internal fun migrateExperienceFlags() {
-    transaction {
-        exec("ALTER TABLE EXPERIENCE ADD COLUMN IF NOT EXISTS PLAYABLE BOOLEAN DEFAULT TRUE NOT NULL")
-        exec("ALTER TABLE EXPERIENCE ADD COLUMN IF NOT EXISTS PUBLISHABLE BOOLEAN DEFAULT TRUE NOT NULL")
-    }
-}
-
-private val legacyTagColumns = mapOf(
-    Tables.Obj.tags to "tag",
-    Tables.Trigger.tapTargetTags to "tapTarget",
-    Tables.Trigger.collisionFirstTargetTags to "collisionFirstTarget",
-    Tables.Trigger.collisionSecondTargetTags to "collisionSecondTarget",
-    Tables.Action.moveMoverTags to "moveMover",
-    Tables.Action.moveToMoverTags to "moveToMover",
-    Tables.Action.moveToTargetTags to "moveToTarget",
-    Tables.Action.moveWithinMoverTags to "moveWithinMover",
-    Tables.Action.moveWithinTargetTags to "moveWithinTarget",
-)
-
-/**
- * Objects, triggers and actions used to reference a single tag each. Databases that predate tag
- * sets gain the tag set columns, seeded from the single tag columns. Those are left in place but
- * are no longer read or written.
- */
-internal fun migrateTagSets() {
-    transaction {
-        for ((tagSet, legacyName) in legacyTagColumns) {
-            if (hasColumn(tagSet.table, tagSet.name)) continue
-
-            tagSet.createStatement().forEach { exec(it) }
-            if (hasColumn(tagSet.table, legacyName)) {
-                val legacyTag = db.identifierManager.quoteIdentifierWhenWrongCaseOrNecessary(legacyName)
-                exec(
-                    """
-                    UPDATE ${identity(tagSet.table)} SET ${identity(tagSet)} = ARRAY[$legacyTag]
-                    WHERE $legacyTag IS NOT NULL
-                    """.trimIndent(),
-                )
-            }
-        }
-    }
-}
-
-private val addedColumns = listOf(
-    Tables.Trigger.collisionFirstTargetCount,
-    Tables.Action.moveMoverParameter,
-    Tables.Action.moveToMoverParameter,
-    Tables.Action.moveToTargetParameter,
-    Tables.Action.moveWithinMoverParameter,
-    Tables.Action.moveWithinTargetParameter,
-    Tables.Obj.shelved,
-    Tables.Trigger.shelved,
-    Tables.User.secretHash,
-)
-
-/**
- * Databases that predate collision counts, action parameters, game libraries and user secrets gain
- * their columns. Existing collisions need one object, existing actions keep selecting by tag,
- * existing objects and logic belong to their game rather than its library and existing users are
- * claimed by the first secret they send.
- */
-internal fun migrateAddedColumns() {
-    transaction {
-        addedColumns
-            .filterNot { hasColumn(it.table, it.name) }
-            .flatMap { it.createStatement() }
-            .forEach { exec(it) }
-    }
-}
-
-/**
- * Databases that predate shared sprites stored a copy of an image for every use of it. They gain
- * content hashes, every use moves to the oldest copy of its image and the other copies are released.
- * H2 commits after each schema change, so every step can be repeated after an interrupted attempt
- * until the unique hash constraint marks the migration as finished.
- */
-internal fun migrateSharedSprites() {
-    transaction {
-        val sprite = Tables.Sprite
-        val uniqueHash = sprite.indices.single()
-        if (hasConstraint(sprite, uniqueHash.indexName)) return@transaction
-        val (spriteTable, id, hash) = listOf(identity(sprite), identity(sprite.id), identity(sprite.hash))
-
-        exec("ALTER TABLE $spriteTable ADD COLUMN IF NOT EXISTS $hash ${sprite.hash.columnType.sqlType()}")
-        sprite.select(sprite.id, sprite.width, sprite.height, sprite.pixels)
-            .where { sprite.hash.isNull() }
-            .map { row ->
-                row[sprite.id] to Model.Sprite(row[sprite.width], row[sprite.height], row[sprite.pixels]).contentHash()
-            }
-            .forEach { (spriteId, digest) -> sprite.update({ sprite.id eq spriteId }) { it[sprite.hash] = digest } }
-        for (reference in Tables.spriteReferences) {
-            val referencingColumn = "${identity(reference.table)}.${identity(reference)}"
-            exec(
-                """
-                UPDATE ${identity(reference.table)} SET ${identity(reference)} = (
-                    SELECT MIN(original.$id) FROM $spriteTable original
-                    JOIN $spriteTable copy ON original.$hash = copy.$hash
-                    WHERE copy.$id = $referencingColumn
-                )
-                """.trimIndent(),
-            )
-        }
-        Sprites.releaseAllUnused()
-        exec("ALTER TABLE $spriteTable ALTER COLUMN $hash SET NOT NULL")
-        uniqueHash.createStatement().forEach { exec(it) }
-    }
-}
-
-/**
- * Communities used to have a single owner, kept on the community itself. Ownership now belongs to
- * memberships, so each former owner's membership is marked as owning and the old column is dropped.
- * H2 commits after each schema change, so the steps repeat until the old column is gone.
- */
-internal fun migrateCommunityOwners() {
-    transaction {
-        val join = Tables.CommunityUserJoin
-        if (!hasColumn(Tables.Community, LEGACY_OWNER)) return@transaction
-        if (!hasColumn(join, join.owner.name)) join.owner.createStatement().forEach { exec(it) }
-
-        val legacyOwner = db.identifierManager.quoteIdentifierWhenWrongCaseOrNecessary(LEGACY_OWNER)
-        val community = identity(Tables.Community)
-        exec(
-            """
-            UPDATE ${identity(join)} SET ${identity(join.owner)} = TRUE
-            WHERE EXISTS (
-                SELECT 1 FROM $community
-                WHERE $community.${identity(Tables.Community.id)} = ${identity(join)}.${identity(join.community)}
-                AND $community.$legacyOwner = ${identity(join)}.${identity(join.user)}
-            )
-            """.trimIndent(),
-        )
-        exec("ALTER TABLE $community DROP COLUMN $legacyOwner")
-    }
-}
-
-private const val LEGACY_OWNER = "owner"
-
-private fun JdbcTransaction.hasColumn(table: Table, name: String): Boolean = exec(
-    """
-    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE UPPER(TABLE_NAME) = UPPER('${table.tableName}') AND UPPER(COLUMN_NAME) = UPPER('$name')
-    """.trimIndent(),
-) { it.next() } == true
-
-private fun JdbcTransaction.hasConstraint(table: Table, name: String): Boolean = exec(
-    """
-    SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
-    WHERE UPPER(TABLE_NAME) = UPPER('${table.tableName}') AND UPPER(CONSTRAINT_NAME) = UPPER('$name')
-    """.trimIndent(),
-) { it.next() } == true
-
 fun Application.module() {
     install(ContentNegotiation) { json() }
     routing {
         query("/version") {
             val caller = callerOrNull()
-            if (caller != null && transaction { Dao.isAdmin(caller) }) {
+            if (caller != null && transaction { Users.isAdmin(caller) }) {
                 call.response.header(Headers.ADMIN, "true")
             }
             call.respond(APP_VERSION)
@@ -234,7 +79,7 @@ fun Application.module() {
             val caller = caller()
             val publish = call.receive<Model.Publish>()
             val gameId = transaction {
-                Dao.publishGame(caller, publish.experience, publish.game)
+                GameDao.publishGame(caller, publish.experience, publish.game)
             }
             call.respond(gameId.value)
         }
@@ -242,7 +87,7 @@ fun Application.module() {
             val caller = caller()
             val unpublish = call.receive<Model.Unpublish>()
             transaction {
-                Dao.unpublishGame(caller, unpublish.experience, unpublish.game)
+                GameDao.unpublishGame(caller, unpublish.experience, unpublish.game)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
@@ -250,14 +95,14 @@ fun Application.module() {
             val caller = caller()
             val gameId = call.receive<Long>()
             val publishedAt = transaction {
-                Dao.publishedAt(caller, gameId)
+                GameDao.publishedAt(caller, gameId)
             }.map { it.value }
             call.respond(publishedAt)
         }
         query("/publishableExperiences") {
             val caller = caller()
             val publishableExperiences = transaction {
-                Dao.publishableExperiences(caller)
+                ExperienceDao.publishableExperiences(caller)
             }
             call.respond(publishableExperiences)
         }
@@ -265,7 +110,7 @@ fun Application.module() {
             val caller = caller()
             val communityId = call.receive<Long>()
             val experienceMetadatas = transaction {
-                Dao.getExperienceMetadatas(caller, communityId)
+                ExperienceDao.getExperienceMetadatas(caller, communityId)
             }
             call.respond(experienceMetadatas)
         }
@@ -273,7 +118,7 @@ fun Application.module() {
             val caller = caller()
             val communityId = call.receive<Long>()
             val experiences = transaction {
-                Dao.experiences(caller, communityId)
+                ExperienceDao.experiences(caller, communityId)
             }
             call.respond(experiences)
         }
@@ -281,7 +126,7 @@ fun Application.module() {
             val caller = caller()
             val experienceId = call.receive<Long>()
             val games = transaction {
-                Dao.experienceGames(caller, experienceId)
+                GameDao.experienceGames(caller, experienceId)
             }
             call.respond(games)
         }
@@ -289,38 +134,38 @@ fun Application.module() {
             val caller = caller()
             val metadata = call.receive<Model.SaveExperienceMetadata>()
             val experienceId = transaction {
-                Dao.saveExperienceMetadata(caller, metadata)
+                ExperienceDao.saveExperienceMetadata(caller, metadata)
             }
             call.respond(experienceId.value)
         }
         query("/banners") {
             val caller = caller()
             val banners = transaction {
-                Dao.getBanners(caller)
+                CommunityDao.getBanners(caller)
             }
             call.respond(banners)
         }
         query("/communityMetadata") {
             val caller = caller()
             val metadata = transaction {
-                Dao.getCommunityMetadata(caller)
+                CommunityDao.getCommunityMetadata(caller)
             }
             call.respond(metadata)
         }
         post("/createCommunity") {
             val caller = caller()
             val communityId = transaction {
-                Dao.createCommunity(caller)
+                CommunityDao.createCommunity(caller)
             }
             call.respond(communityId.value)
         }
-        this.patch("/updateCommunity") {
+        patch("/updateCommunity") {
             val caller = caller()
             val metadata = call.receive<Model.CommunityMetadata>()
             transaction {
-                Dao.updateCommunityAvatar(caller, metadata.id, metadata.icon)
-                Dao.updateCommunityBanner(caller, metadata.id, metadata.banner)
-                Dao.updateDurableId(caller, metadata.id, metadata.code)
+                CommunityDao.updateCommunityAvatar(caller, metadata.id, metadata.icon)
+                CommunityDao.updateCommunityBanner(caller, metadata.id, metadata.banner)
+                CommunityDao.updateDurableId(caller, metadata.id, metadata.code)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
@@ -329,7 +174,7 @@ fun Application.module() {
             val caller = caller()
             val communityId = call.receive<Long>()
             val members = transaction {
-                Dao.communityMembers(caller, communityId)
+                CommunityDao.communityMembers(caller, communityId)
             }
             call.respond(members)
         }
@@ -343,7 +188,7 @@ fun Application.module() {
             val caller = caller()
             val member = call.receive<Model.CommunityMember>()
             transaction {
-                Dao.removeMember(caller, member.community, Uuid.parseHex(member.uuid))
+                CommunityDao.removeMember(caller, member.community, Uuid.parseHex(member.uuid))
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
@@ -351,7 +196,7 @@ fun Application.module() {
             val caller = caller()
             val member = call.receive<Model.CommunityMember>()
             val games = transaction {
-                Dao.memberGames(caller, member.community, Uuid.parseHex(member.uuid))
+                GameDao.memberGames(caller, member.community, Uuid.parseHex(member.uuid))
             }
             call.respond(games)
         }
@@ -359,7 +204,7 @@ fun Application.module() {
             val caller = caller()
             val communityGame = call.receive<Model.CommunityGame>()
             transaction {
-                Dao.removeCommunityGame(caller, communityGame.community, communityGame.game)
+                GameDao.removeCommunityGame(caller, communityGame.community, communityGame.game)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
@@ -368,7 +213,7 @@ fun Application.module() {
             val caller = caller()
             val communityDurableId = call.receive<Long>()
             transaction {
-                Dao.joinCommunity(caller, communityDurableId)
+                CommunityDao.joinCommunity(caller, communityDurableId)
             }
             call.respond(HttpStatusCode.OK, Unit)
         }
@@ -379,7 +224,7 @@ private suspend fun RoutingContext.setOwner(owner: Boolean) {
     val caller = caller()
     val member = call.receive<Model.CommunityMember>()
     transaction {
-        Dao.setOwner(caller, member.community, Uuid.parseHex(member.uuid), owner)
+        CommunityDao.setOwner(caller, member.community, Uuid.parseHex(member.uuid), owner)
     }
     call.respond(HttpStatusCode.OK, Unit)
 }

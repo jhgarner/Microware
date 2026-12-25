@@ -22,6 +22,7 @@ import com.example.microware.ui.layout.LocalInsets
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class EditableCanvasTest {
     @get:Rule
@@ -131,6 +132,37 @@ class EditableCanvasTest {
 
         tap(finger = 1)
         drag(finger = 2)
+
+        composeRule.onNodeWithContentDescription("Deselect").assertIsEnabled()
+    }
+
+    /** Drags one finger until another touches the canvas, then lifts both. */
+    private fun interruptedDrag() {
+        composeRule.onRoot().performTouchInput {
+            down(1, Offset(120f, 150f))
+            for (step in 1..10) moveTo(1, Offset(120f + step * 6f, 150f))
+            down(2, Offset(250f, 300f))
+            up(2)
+            up(1)
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun aStrokeIsSavedWhenAnotherFingerInterruptsIt() {
+        openTool("Pen tool")
+        val blank = sprite.value
+
+        interruptedDrag()
+
+        assertNotEquals(blank, sprite.value)
+    }
+
+    @Test
+    fun aSelectionIsMadeWhenAnotherFingerInterruptsIt() {
+        openTool("Select tool")
+
+        interruptedDrag()
 
         composeRule.onNodeWithContentDescription("Deselect").assertIsEnabled()
     }

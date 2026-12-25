@@ -4,57 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import com.example.microware.Palette
 import com.example.microware.core.Model
-
-private class PackedPixels private constructor(
-    private val bytes: ByteArray,
-) {
-    fun get(index: Int): Int {
-        val bitOffset = index * BITS_PER_PIXEL
-        val byteIndex = bitOffset / 8
-        val bitShift = bitOffset % 8
-        val packed = (bytes[byteIndex].toInt() and 0xFF) or
-                ((bytes.getOrNull(byteIndex + 1)?.toInt()?.and(0xFF) ?: 0) shl 8)
-        return (packed ushr bitShift) and PALETTE_MASK
-    }
-
-    fun copyBytes(): ByteArray = bytes.copyOf()
-
-    override fun equals(other: Any?): Boolean {
-        return this === other || (other is PackedPixels && bytes.contentEquals(other.bytes))
-    }
-
-    override fun hashCode(): Int = bytes.contentHashCode()
-
-    companion object {
-        fun fromPaletteCodes(codes: ByteArray): PackedPixels {
-            val bytes = ByteArray((codes.size * BITS_PER_PIXEL + 7) / 8)
-            for (index in codes.indices) {
-                val code = codes[index].toInt() and 0xFF
-                val bitOffset = index * BITS_PER_PIXEL
-                val byteIndex = bitOffset / 8
-                val bitShift = bitOffset % 8
-                val packed = code shl bitShift
-                bytes[byteIndex] = (bytes[byteIndex].toInt() or packed).toByte()
-                if (bitShift > 3) {
-                    bytes[byteIndex + 1] = (
-                            bytes[byteIndex + 1].toInt() or (packed ushr 8)
-                            ).toByte()
-                }
-            }
-            return PackedPixels(bytes)
-        }
-
-        fun fromBytes(bytes: ByteArray, pixelCount: Int): PackedPixels {
-            require(pixelCount > 0)
-            require(bytes.size == (pixelCount * BITS_PER_PIXEL + 7) / 8)
-            val pixels = PackedPixels(bytes.copyOf())
-            return pixels
-        }
-
-        private const val BITS_PER_PIXEL = 5
-        private const val PALETTE_MASK = (1 shl BITS_PER_PIXEL) - 1
-    }
-}
+import com.example.microware.core.PackedPixels
 
 class Sprite private constructor(
     val width: Int,
@@ -70,7 +20,7 @@ class Sprite private constructor(
 
     fun isFullyTransparent(): Boolean {
         for (index in 0 until width * height) {
-            if (pixels.get(index) != Palette.Clear.code) return false
+            if (pixels[index] != Palette.Clear.code) return false
         }
         return true
     }
@@ -79,7 +29,7 @@ class Sprite private constructor(
         val paint = Paint()
         render(width, height) {
             for (index in 0 until width * height) {
-                paint.color = Palette.fromCode(pixels.get(index)).color
+                paint.color = Palette.fromCode(pixels[index]).color
                 val col = index % width
                 val row = index / width
                 drawRect(
@@ -93,12 +43,12 @@ class Sprite private constructor(
         }
     }
 
-    operator fun get(row: Int, col: Int): Palette = Palette.fromCode(pixels.get(row * width + col))
+    operator fun get(row: Int, col: Int): Palette = Palette.fromCode(pixels[row * width + col])
 
     internal fun packedBytes(): ByteArray = pixels.copyBytes()
 
     internal fun paletteCodes(): ByteArray = ByteArray(width * height) { index ->
-        pixels.get(index).toByte()
+        pixels[index].toByte()
     }
 
     sealed interface Edits {
@@ -125,7 +75,7 @@ class Sprite private constructor(
         fun Model.Sprite.load(): Sprite = try {
             fromPackedBytes(width, height, pixels)
         } catch (_: Exception) {
-            empty(width, height)
+            empty(width.coerceAtLeast(1), height.coerceAtLeast(1))
         }
 
         internal fun fromPaletteCodes(width: Int, height: Int, codes: ByteArray): Sprite {
@@ -134,7 +84,7 @@ class Sprite private constructor(
         }
 
         internal fun fromPackedBytes(width: Int, height: Int, bytes: ByteArray): Sprite {
-            return Sprite(width, height, PackedPixels.fromBytes(bytes, width * height))
+            return Sprite(width, height, PackedPixels.fromBytes(width, height, bytes))
         }
 
         fun empty(w: Int, h: Int): Sprite {

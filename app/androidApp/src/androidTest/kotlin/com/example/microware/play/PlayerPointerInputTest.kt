@@ -16,6 +16,7 @@ import com.example.microware.game.model.Trigger
 import com.example.microware.game.model.WorldHeight
 import com.example.microware.game.model.WorldWidth
 import com.example.microware.game.runtime.ObjectState
+import com.example.microware.game.runtime.PlayGame
 import com.example.microware.game.runtime.Player
 import com.example.microware.game.runtime.WinState
 import kotlin.math.min

@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.example.microware.editor.EditorDrawer
 import com.example.microware.editor.logic.LogicTagPicker
 import com.example.microware.editor.sprite.EditableCanvas
 import com.example.microware.game.events.WorldEvent
@@ -72,11 +71,9 @@ fun BoxWithConstraintsScope.WorldEditToolbar(
             onTap = { edit(Obj(20, 20)) },
             onDrop = { edit(world.objects.ownOrCopy(it.item)) },
         ) {
-            EditorDrawer {
-                ObjectEditor(world, editing, onionSkin = sketch ?: onionSkin.value?.sprite) { changed ->
-                    editing = changed
-                    handler { it.upsertObject(changed) }
-                }
+            ObjectEditor(world, editing, onionSkin = sketch ?: onionSkin.value?.sprite) { changed ->
+                editing = changed
+                handler { it.upsertObject(changed) }
             }
         },
         library = libraryHandle(toolbar, library, dragSource),

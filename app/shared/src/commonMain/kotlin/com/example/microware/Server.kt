@@ -9,13 +9,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.delete
 import io.ktor.client.request.header
-import io.ktor.client.request.patch
-import io.ktor.client.request.post
-import io.ktor.client.request.query
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -40,6 +37,25 @@ private fun URLBuilder.server(path: String) {
     path(path)
 }
 
+/** Asks [path] for something as the current user, sending [body] along. */
+private suspend inline fun <reified Body> request(
+    method: HttpMethod,
+    path: String,
+    body: Body,
+): HttpResponse = client.request {
+    this.method = method
+    url { server(path) }
+    asUser()
+    contentType(ContentType.Application.Json)
+    setBody(body)
+}
+
+private suspend fun request(method: HttpMethod, path: String): HttpResponse = client.request {
+    this.method = method
+    url { server(path) }
+    asUser()
+}
+
 private fun HttpRequestBuilder.asUser() {
     header(Headers.USER, user.uuid.toHexString())
     header(Headers.SECRET, secret.value)
@@ -49,32 +65,17 @@ private fun HttpRequestBuilder.asUser() {
 class ServerVersion(val version: String, val isAdmin: Boolean)
 
 suspend fun getVersion(): ServerVersion {
-    val response = client.query {
-        url { server("version") }
-        asUser()
-    }
+    val response = request(HttpMethod.Query, "version")
     return ServerVersion(response.body(), isAdmin = response.headers[Headers.ADMIN] == "true")
 }
 
-suspend fun getBanners(): List<Model.Sprite> = client.query {
-    url { server("banners") }
-    asUser()
-}.body()
+suspend fun getBanners(): List<Model.Sprite> = request(HttpMethod.Query, "banners").body()
 
 suspend fun getExperienceMetadatas(communityId: Long): List<Model.ExperienceMetadata> =
-    client.query {
-        url { server("experienceMetadatas") }
-        asUser()
-        contentType(ContentType.Application.Json)
-        setBody(communityId)
-    }.body()
+    request(HttpMethod.Query, "experienceMetadatas", communityId).body()
 
-suspend fun getExperienceGames(experienceId: Long): List<Model.Game> = client.query {
-    url { server("experienceGames") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(experienceId)
-}.body()
+suspend fun getExperienceGames(experienceId: Long): List<Model.Game> =
+    request(HttpMethod.Query, "experienceGames", experienceId).body()
 
 suspend fun saveExperienceMetadata(
     id: Long?,
@@ -82,95 +83,48 @@ suspend fun saveExperienceMetadata(
     banner: Banner,
     playable: Boolean,
     publishable: Boolean,
-): Long = client.post {
-    url { server("experienceMetadata") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.SaveExperienceMetadata(id, communityId, banner.sprite.toModel(), playable, publishable))
-}.body()
+): Long = request(
+    method = HttpMethod.Post,
+    path = "experienceMetadata",
+    body = Model.SaveExperienceMetadata(id, communityId, banner.sprite.toModel(), playable, publishable),
+).body()
 
-suspend fun publishGame(experienceId: Long, game: Game): Long = client.post {
-    url { server("publish") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.Publish(game.toModel(), experienceId))
-}.body()
+suspend fun publishGame(experienceId: Long, game: Game): Long =
+    request(HttpMethod.Post, "publish", Model.Publish(game.toModel(), experienceId)).body()
 
-suspend fun publishableExperiences(): List<Model.PublishableExperience> = client.query {
-    url { server("publishableExperiences") }
-    asUser()
-}.body()
+suspend fun publishableExperiences(): List<Model.PublishableExperience> =
+    request(HttpMethod.Query, "publishableExperiences").body()
 
-suspend fun publishedAt(gameId: Long): List<Long> = client.query {
-    url { server("publishedAt") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(gameId)
-}.body()
+suspend fun publishedAt(gameId: Long): List<Long> = request(HttpMethod.Query, "publishedAt", gameId).body()
 
-suspend fun unpublishGame(experienceId: Long, gameId: Long): HttpStatusCode = client.delete {
-    url { server("publish") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.Unpublish(gameId, experienceId))
-}.status
+suspend fun unpublishGame(experienceId: Long, gameId: Long): HttpStatusCode =
+    request(HttpMethod.Delete, "publish", Model.Unpublish(gameId, experienceId)).status
 
-suspend fun getCommunityMetadata(): List<Model.CommunityMetadata> = client.query {
-    url { server("communityMetadata") }
-    asUser()
-}.body()
+suspend fun getCommunityMetadata(): List<Model.CommunityMetadata> =
+    request(HttpMethod.Query, "communityMetadata").body()
 
-suspend fun joinCommunity(id: DurableId): HttpStatusCode = client.post {
-    url { server("joinCommunity") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(id.bits)
-}.status
+suspend fun joinCommunity(id: DurableId): HttpStatusCode =
+    request(HttpMethod.Post, "joinCommunity", id.bits).status
 
-suspend fun createCommunity(): Long = client.post {
-    url { server("createCommunity") }
-    asUser()
-}.body()
+suspend fun createCommunity(): Long = request(HttpMethod.Post, "createCommunity").body()
 
-suspend fun updateCommunity(community: Model.CommunityMetadata): HttpStatusCode = client.patch {
-    url { server("updateCommunity") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(community)
-}.status
+suspend fun updateCommunity(community: Model.CommunityMetadata): HttpStatusCode =
+    request(HttpMethod.Patch, "updateCommunity", community).status
 
-suspend fun getCommunityMembers(communityId: Long): List<Model.Member> = client.query {
-    url { server("communityMembers") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(communityId)
-}.body()
+suspend fun getCommunityMembers(communityId: Long): List<Model.Member> =
+    request(HttpMethod.Query, "communityMembers", communityId).body()
 
-suspend fun removeMember(communityId: Long, member: User): HttpStatusCode = client.delete {
-    url { server("communityMember") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
-}.status
+suspend fun removeMember(communityId: Long, member: User): HttpStatusCode =
+    request(HttpMethod.Delete, "communityMember", Model.CommunityMember(communityId, member.uuid.toHexString())).status
 
-suspend fun setCommunityOwner(communityId: Long, member: User, owner: Boolean): HttpStatusCode = client.request {
-    method = if (owner) HttpMethod.Post else HttpMethod.Delete
-    url { server("communityOwner") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
-}.status
+suspend fun setCommunityOwner(communityId: Long, member: User, owner: Boolean): HttpStatusCode = request(
+    method = if (owner) HttpMethod.Post else HttpMethod.Delete,
+    path = "communityOwner",
+    body = Model.CommunityMember(communityId, member.uuid.toHexString()),
+).status
 
-suspend fun getMemberGames(communityId: Long, member: User): List<Model.Game> = client.query {
-    url { server("memberGames") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.CommunityMember(communityId, member.uuid.toHexString()))
-}.body()
+suspend fun getMemberGames(communityId: Long, member: User): List<Model.Game> =
+    request(HttpMethod.Query, "memberGames", Model.CommunityMember(communityId, member.uuid.toHexString())).body()
 
-suspend fun removeCommunityGame(communityId: Long, gameId: Long): HttpStatusCode = client.delete {
-    url { server("communityGame") }
-    asUser()
-    contentType(ContentType.Application.Json)
-    setBody(Model.CommunityGame(communityId, gameId))
-}.status
+suspend fun removeCommunityGame(communityId: Long, gameId: Long): HttpStatusCode =
+    request(HttpMethod.Delete, "communityGame", Model.CommunityGame(communityId, gameId)).status

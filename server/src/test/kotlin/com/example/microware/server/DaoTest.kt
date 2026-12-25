@@ -35,23 +35,23 @@ class DaoTest {
         val user = caller()
         val (communityId, experienceId) = transaction {
             SchemaUtils.create(*gameTables)
-            val communityId = Dao.createCommunity(user).value
-            communityId to Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            communityId to ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
         }
         val gameIds = transaction {
-            List(Model.Experience.MaxGames) { Dao.publishGame(user, experienceId, emptyGame()).value }
+            List(Model.Experience.MaxGames) { GameDao.publishGame(user, experienceId, emptyGame()).value }
         }
 
         assertFailsWith<IllegalArgumentException> {
-            transaction { Dao.publishGame(user, experienceId, emptyGame()) }
+            transaction { GameDao.publishGame(user, experienceId, emptyGame()) }
         }
         transaction {
             val update = Model.Game(gameIds.first(), Model.World(emptyList()), emptyList())
-            assertEquals(gameIds.first(), Dao.publishGame(user, experienceId, update).value)
-            assertEquals(gameIds.toSet(), Dao.experiences(user, communityId).single().games.map { it.id }.toSet())
+            assertEquals(gameIds.first(), GameDao.publishGame(user, experienceId, update).value)
+            assertEquals(gameIds.toSet(), ExperienceDao.experiences(user, communityId).single().games.map { it.id }.toSet())
         }
     }
 
@@ -73,12 +73,12 @@ class DaoTest {
             )
 
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val defaultFlags = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val defaultFlags = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
-            val unavailableForPlay = Dao.saveExperienceMetadata(
+            val unavailableForPlay = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(
                     null,
@@ -88,7 +88,7 @@ class DaoTest {
                     publishable = true,
                 ),
             ).value
-            val unavailableForPublish = Dao.saveExperienceMetadata(
+            val unavailableForPublish = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(
                     null,
@@ -99,7 +99,7 @@ class DaoTest {
                 ),
             ).value
 
-            val metadata = Dao.getExperienceMetadatas(user, communityId).associateBy { it.id }
+            val metadata = ExperienceDao.getExperienceMetadatas(user, communityId).associateBy { it.id }
             assertTrue(metadata.getValue(defaultFlags).playable)
             assertTrue(metadata.getValue(defaultFlags).publishable)
             assertFalse(metadata.getValue(unavailableForPlay).playable)
@@ -109,18 +109,18 @@ class DaoTest {
 
             assertEquals(
                 listOf(defaultFlags, unavailableForPublish),
-                Dao.experiences(user, communityId).map { it.id },
+                ExperienceDao.experiences(user, communityId).map { it.id },
             )
             assertEquals(
                 setOf(defaultFlags, unavailableForPlay),
-                Dao.publishableExperiences(user).flatMap { it.experiences }.map { it.id }.toSet(),
+                ExperienceDao.publishableExperiences(user).flatMap { it.experiences }.map { it.id }.toSet(),
             )
             assertFailsWith<IllegalArgumentException> {
-                Dao.publishGame(user, unavailableForPublish, emptyGame())
+                GameDao.publishGame(user, unavailableForPublish, emptyGame())
             }
 
-            val gameId = Dao.publishGame(user, unavailableForPlay, emptyGame()).value
-            Dao.saveExperienceMetadata(
+            val gameId = GameDao.publishGame(user, unavailableForPlay, emptyGame()).value
+            ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(
                     unavailableForPlay,
@@ -130,9 +130,9 @@ class DaoTest {
                     publishable = false,
                 ),
             )
-            Dao.unpublishGame(user, unavailableForPlay, gameId)
-            assertTrue(Dao.publishedAt(user, gameId).isEmpty())
-            assertEquals(setOf(defaultFlags), Dao.publishableExperiences(user)
+            GameDao.unpublishGame(user, unavailableForPlay, gameId)
+            assertTrue(GameDao.publishedAt(user, gameId).isEmpty())
+            assertEquals(setOf(defaultFlags), ExperienceDao.publishableExperiences(user)
                 .flatMap { it.experiences }
                 .map { it.id }
                 .toSet())
@@ -158,28 +158,28 @@ class DaoTest {
 
             val owner = caller()
             val member = caller()
-            val communityId = Dao.createCommunity(owner).value
-            Dao.joinCommunity(member, Dao.getCommunityMetadata(owner).single().code)
-            assertTrue(Dao.getCommunityMetadata(owner).single().owned)
-            assertFalse(Dao.getCommunityMetadata(member).single().owned)
+            val communityId = CommunityDao.createCommunity(owner).value
+            CommunityDao.joinCommunity(member, CommunityDao.getCommunityMetadata(owner).single().code)
+            assertTrue(CommunityDao.getCommunityMetadata(owner).single().owned)
+            assertFalse(CommunityDao.getCommunityMetadata(member).single().owned)
 
             assertFailsWith<IllegalArgumentException> {
-                Dao.saveExperienceMetadata(member, SaveExperienceMetadata(null, communityId, banner()))
+                ExperienceDao.saveExperienceMetadata(member, SaveExperienceMetadata(null, communityId, banner()))
             }
-            val hidden = Dao.saveExperienceMetadata(
+            val hidden = ExperienceDao.saveExperienceMetadata(
                 owner,
                 SaveExperienceMetadata(null, communityId, banner(), playable = false),
             ).value
-            val gameId = Dao.publishGame(member, hidden, emptyGame()).value
+            val gameId = GameDao.publishGame(member, hidden, emptyGame()).value
 
-            assertEquals(listOf(gameId), Dao.experienceGames(owner, hidden).map { it.id })
-            assertFailsWith<IllegalArgumentException> { Dao.experienceGames(member, hidden) }
+            assertEquals(listOf(gameId), GameDao.experienceGames(owner, hidden).map { it.id })
+            assertFailsWith<IllegalArgumentException> { GameDao.experienceGames(member, hidden) }
 
-            Dao.saveExperienceMetadata(owner, SaveExperienceMetadata(hidden, communityId, banner()))
-            assertEquals(listOf(gameId), Dao.experienceGames(member, hidden).map { it.id })
+            ExperienceDao.saveExperienceMetadata(owner, SaveExperienceMetadata(hidden, communityId, banner()))
+            assertEquals(listOf(gameId), GameDao.experienceGames(member, hidden).map { it.id })
 
-            Dao.unpublishGame(owner, hidden, gameId)
-            assertTrue(Dao.experienceGames(member, hidden).isEmpty())
+            GameDao.unpublishGame(owner, hidden, gameId)
+            assertTrue(GameDao.experienceGames(member, hidden).isEmpty())
         }
     }
 
@@ -192,28 +192,28 @@ class DaoTest {
             val owner = caller()
             val admin = caller()
             val adminMode = admin.copy(adminMode = true)
-            Tables.Admin.insert { it[user] = Dao.createUser(admin.uuid) }
-            val communityId = Dao.createCommunity(owner).value
-            val hidden = Dao.saveExperienceMetadata(
+            Tables.Admin.insert { it[user] = Users.createUser(admin.uuid) }
+            val communityId = CommunityDao.createCommunity(owner).value
+            val hidden = ExperienceDao.saveExperienceMetadata(
                 owner,
                 SaveExperienceMetadata(null, communityId, banner(), playable = false),
             ).value
-            val gameId = Dao.publishGame(owner, hidden, emptyGame()).value
+            val gameId = GameDao.publishGame(owner, hidden, emptyGame()).value
 
-            assertTrue(Dao.isAdmin(admin))
-            assertTrue(Dao.getCommunityMetadata(admin).isEmpty())
-            assertFailsWith<NoSuchElementException> { Dao.experienceGames(admin, hidden) }
+            assertTrue(Users.isAdmin(admin))
+            assertTrue(CommunityDao.getCommunityMetadata(admin).isEmpty())
+            assertFailsWith<NoSuchElementException> { GameDao.experienceGames(admin, hidden) }
 
-            assertTrue(Dao.getCommunityMetadata(adminMode).single().owned)
-            assertEquals(listOf(gameId), Dao.experienceGames(adminMode, hidden).map { it.id })
-            assertEquals(listOf(hidden), Dao.publishedAt(adminMode, gameId).map { it.value })
+            assertTrue(CommunityDao.getCommunityMetadata(adminMode).single().owned)
+            assertEquals(listOf(gameId), GameDao.experienceGames(adminMode, hidden).map { it.id })
+            assertEquals(listOf(hidden), GameDao.publishedAt(adminMode, gameId).map { it.value })
             val edited = Model.Game(gameId, Model.World(emptyList()), emptyList())
-            assertEquals(gameId, Dao.publishGame(adminMode, hidden, edited).value)
-            Dao.saveExperienceMetadata(adminMode, SaveExperienceMetadata(hidden, communityId, banner()))
-            assertEquals(listOf(hidden), Dao.experiences(owner, communityId).map { it.id })
+            assertEquals(gameId, GameDao.publishGame(adminMode, hidden, edited).value)
+            ExperienceDao.saveExperienceMetadata(adminMode, SaveExperienceMetadata(hidden, communityId, banner()))
+            assertEquals(listOf(hidden), ExperienceDao.experiences(owner, communityId).map { it.id })
 
-            Dao.unpublishGame(adminMode, hidden, gameId)
-            assertTrue(Dao.experienceGames(owner, hidden).isEmpty())
+            GameDao.unpublishGame(adminMode, hidden, gameId)
+            assertTrue(GameDao.experienceGames(owner, hidden).isEmpty())
         }
     }
 
@@ -224,37 +224,37 @@ class DaoTest {
             SchemaUtils.create(*gameTables)
             val owner = caller()
             val member = caller()
-            val communityId = Dao.createCommunity(owner).value
+            val communityId = CommunityDao.createCommunity(owner).value
             val code = Tables.Community.select(Tables.Community.durableId).first()[Tables.Community.durableId]
-            Dao.joinCommunity(member, code)
-            val playable = Dao.saveExperienceMetadata(owner, SaveExperienceMetadata(null, communityId, banner())).value
-            val hidden = Dao.saveExperienceMetadata(
+            CommunityDao.joinCommunity(member, code)
+            val playable = ExperienceDao.saveExperienceMetadata(owner, SaveExperienceMetadata(null, communityId, banner())).value
+            val hidden = ExperienceDao.saveExperienceMetadata(
                 owner,
                 SaveExperienceMetadata(null, communityId, banner(), playable = false),
             ).value
-            val shown = Dao.publishGame(member, playable, emptyGame()).value
-            val unplayable = Dao.publishGame(member, hidden, emptyGame()).value
+            val shown = GameDao.publishGame(member, playable, emptyGame()).value
+            val unplayable = GameDao.publishGame(member, hidden, emptyGame()).value
 
-            val members = Dao.communityMembers(member, communityId).associate { it.uuid to it.owner }
+            val members = CommunityDao.communityMembers(member, communityId).associate { it.uuid to it.owner }
             assertEquals(mapOf(owner.uuid.toHexString() to true, member.uuid.toHexString() to false), members)
-            assertEquals(listOf(shown, unplayable), Dao.memberGames(owner, communityId, member.uuid).map { it.id })
-            assertEquals(listOf(shown, unplayable), Dao.memberGames(member, communityId, member.uuid).map { it.id })
+            assertEquals(listOf(shown, unplayable), GameDao.memberGames(owner, communityId, member.uuid).map { it.id })
+            assertEquals(listOf(shown, unplayable), GameDao.memberGames(member, communityId, member.uuid).map { it.id })
 
             val onlooker = caller()
-            Dao.joinCommunity(onlooker, code)
-            assertEquals(listOf(shown), Dao.memberGames(onlooker, communityId, member.uuid).map { it.id })
-            assertFailsWith<IllegalArgumentException> { Dao.removeCommunityGame(onlooker, communityId, shown) }
+            CommunityDao.joinCommunity(onlooker, code)
+            assertEquals(listOf(shown), GameDao.memberGames(onlooker, communityId, member.uuid).map { it.id })
+            assertFailsWith<IllegalArgumentException> { GameDao.removeCommunityGame(onlooker, communityId, shown) }
 
-            Dao.removeCommunityGame(member, communityId, shown)
-            Dao.removeCommunityGame(owner, communityId, unplayable)
-            assertEquals(emptyList(), Dao.memberGames(owner, communityId, member.uuid))
+            GameDao.removeCommunityGame(member, communityId, shown)
+            GameDao.removeCommunityGame(owner, communityId, unplayable)
+            assertEquals(emptyList(), GameDao.memberGames(owner, communityId, member.uuid))
 
-            assertFailsWith<IllegalArgumentException> { Dao.removeMember(member, communityId, onlooker.uuid) }
-            assertFailsWith<IllegalArgumentException> { Dao.removeMember(owner, communityId, owner.uuid) }
-            Dao.removeMember(owner, communityId, onlooker.uuid)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.removeMember(member, communityId, onlooker.uuid) }
+            assertFailsWith<IllegalArgumentException> { CommunityDao.removeMember(owner, communityId, owner.uuid) }
+            CommunityDao.removeMember(owner, communityId, onlooker.uuid)
             assertEquals(
                 setOf(owner.uuid.toHexString(), member.uuid.toHexString()),
-                Dao.communityMembers(owner, communityId).map { it.uuid }.toSet(),
+                CommunityDao.communityMembers(owner, communityId).map { it.uuid }.toSet(),
             )
         }
     }
@@ -267,28 +267,28 @@ class DaoTest {
             val founder = caller()
             val member = caller()
             val admin = caller(adminMode = true)
-            Tables.Admin.insert { it[user] = Dao.createUser(admin.uuid) }
-            val communityId = Dao.createCommunity(founder).value
-            val code = Dao.getCommunityMetadata(founder).single().code
-            Dao.joinCommunity(member, code)
-            Dao.joinCommunity(admin, code)
-            fun owners() = Dao.communityMembers(founder, communityId).filter { it.owner }.map { it.uuid }.toSet()
+            Tables.Admin.insert { it[user] = Users.createUser(admin.uuid) }
+            val communityId = CommunityDao.createCommunity(founder).value
+            val code = CommunityDao.getCommunityMetadata(founder).single().code
+            CommunityDao.joinCommunity(member, code)
+            CommunityDao.joinCommunity(admin, code)
+            fun owners() = CommunityDao.communityMembers(founder, communityId).filter { it.owner }.map { it.uuid }.toSet()
 
-            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, member.uuid, owner = true) }
-            Dao.setOwner(founder, communityId, member.uuid, owner = true)
-            assertTrue(Dao.getCommunityMetadata(member).single().owned)
-            assertFailsWith<IllegalArgumentException> { Dao.removeMember(member, communityId, founder.uuid) }
+            assertFailsWith<IllegalArgumentException> { CommunityDao.setOwner(member, communityId, member.uuid, owner = true) }
+            CommunityDao.setOwner(founder, communityId, member.uuid, owner = true)
+            assertTrue(CommunityDao.getCommunityMetadata(member).single().owned)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.removeMember(member, communityId, founder.uuid) }
 
-            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, member.uuid, owner = false) }
-            Dao.setOwner(member, communityId, founder.uuid, owner = false)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.setOwner(member, communityId, member.uuid, owner = false) }
+            CommunityDao.setOwner(member, communityId, founder.uuid, owner = false)
             assertEquals(setOf(member.uuid.toHexString()), owners())
 
-            Dao.setOwner(admin, communityId, admin.uuid, owner = true)
-            assertFailsWith<IllegalArgumentException> { Dao.setOwner(admin, communityId, admin.uuid, owner = false) }
+            CommunityDao.setOwner(admin, communityId, admin.uuid, owner = true)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.setOwner(admin, communityId, admin.uuid, owner = false) }
             assertEquals(setOf(member.uuid.toHexString(), admin.uuid.toHexString()), owners())
 
-            Dao.removeMember(member, communityId, founder.uuid)
-            assertFailsWith<IllegalArgumentException> { Dao.setOwner(member, communityId, founder.uuid, owner = true) }
+            CommunityDao.removeMember(member, communityId, founder.uuid)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.setOwner(member, communityId, founder.uuid, owner = true) }
         }
     }
 
@@ -298,14 +298,14 @@ class DaoTest {
         transaction {
             SchemaUtils.create(Tables.Sprite, Tables.User, LegacyCommunity, LegacyCommunityUserJoin)
             val (owner, member) = List(2) { Uuid.random() }
-            val ownerId = Dao.createUser(owner)
+            val ownerId = Users.createUser(owner)
             val communityId = LegacyCommunity.insertAndGetId {
                 it[avatar] = Sprites.intern(avatar()).value
                 it[banner] = Sprites.intern(banner()).value
                 it[durableId] = 1
                 it[this.owner] = ownerId
             }
-            for (userId in listOf(ownerId, Dao.createUser(member))) {
+            for (userId in listOf(ownerId, Users.createUser(member))) {
                 LegacyCommunityUserJoin.insert {
                     it[community] = communityId.value
                     it[user] = userId.value
@@ -315,9 +315,9 @@ class DaoTest {
             migrateCommunityOwners()
             migrateCommunityOwners()
 
-            val members = Dao.communityMembers(caller(member), communityId.value).associate { it.uuid to it.owner }
+            val members = CommunityDao.communityMembers(caller(member), communityId.value).associate { it.uuid to it.owner }
             assertEquals(mapOf(owner.toHexString() to true, member.toHexString() to false), members)
-            Dao.createCommunity(caller(member))
+            CommunityDao.createCommunity(caller(member))
         }
     }
 
@@ -329,8 +329,8 @@ class DaoTest {
 
             val pretender = caller(adminMode = true)
 
-            assertFalse(Dao.isAdmin(pretender))
-            assertFailsWith<IllegalArgumentException> { Dao.getCommunityMetadata(pretender) }
+            assertFalse(Users.isAdmin(pretender))
+            assertFailsWith<IllegalArgumentException> { CommunityDao.getCommunityMetadata(pretender) }
         }
     }
 
@@ -342,10 +342,10 @@ class DaoTest {
 
             val user = caller()
             val impostor = user.copy(secret = "guess")
-            Dao.createCommunity(user)
+            CommunityDao.createCommunity(user)
 
-            assertFailsWith<IllegalArgumentException> { Dao.getCommunityMetadata(impostor) }
-            assertEquals(1, Dao.getCommunityMetadata(user).size)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.getCommunityMetadata(impostor) }
+            assertEquals(1, CommunityDao.getCommunityMetadata(user).size)
         }
     }
 
@@ -356,12 +356,12 @@ class DaoTest {
             SchemaUtils.create(*gameTables)
 
             val uuid = Uuid.random()
-            Dao.createUser(uuid)
+            Users.createUser(uuid)
             val user = caller(uuid)
-            Dao.createCommunity(user)
+            CommunityDao.createCommunity(user)
 
-            assertFailsWith<IllegalArgumentException> { Dao.getCommunityMetadata(user.copy(secret = "late")) }
-            assertEquals(1, Dao.getCommunityMetadata(user).size)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.getCommunityMetadata(user.copy(secret = "late")) }
+            assertEquals(1, CommunityDao.getCommunityMetadata(user).size)
         }
     }
 
@@ -372,7 +372,7 @@ class DaoTest {
             SchemaUtils.create(Tables.Sprite, Tables.User, Tables.Community, Tables.CommunityUserJoin)
 
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
+            val communityId = CommunityDao.createCommunity(user).value
             val bannerId = Tables.Community
                 .select(Tables.Community.banner)
                 .where { Tables.Community.id eq communityId }
@@ -408,8 +408,8 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val experienceId = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
@@ -430,9 +430,9 @@ class DaoTest {
                 ),
             )
 
-            Dao.publishGame(user, experienceId, game)
+            GameDao.publishGame(user, experienceId, game)
 
-            val stored = Dao.experiences(user, communityId).single().games.single()
+            val stored = ExperienceDao.experiences(user, communityId).single().games.single()
             assertEquals(listOf(setOf(1, 2), emptySet()), stored.world.objects.map { it.tags })
             assertEquals(game.logics.single().trigger, stored.logics.single().trigger)
             val action = stored.logics.single().actions.single() as Action.MoveTo
@@ -447,8 +447,8 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val experienceId = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
@@ -465,8 +465,8 @@ class DaoTest {
                 ),
             )
 
-            val gameId = Dao.publishGame(user, experienceId, game).value
-            val stored = Dao.experiences(user, communityId).single().games.single()
+            val gameId = GameDao.publishGame(user, experienceId, game).value
+            val stored = ExperienceDao.experiences(user, communityId).single().games.single()
 
             assertEquals(listOf(setOf(1)), stored.world.objects.map { it.tags })
             assertEquals(listOf(Action.Win), stored.logics.single().actions)
@@ -474,12 +474,12 @@ class DaoTest {
             assertEquals(Trigger.Press(tagFilter(2)), stored.library.logics.single().trigger)
             assertEquals(listOf(Action.Lose), stored.library.logics.single().actions)
 
-            Dao.publishGame(
+            GameDao.publishGame(
                 user,
                 experienceId,
                 Model.Game(gameId, stored.world, stored.logics),
             )
-            val republished = Dao.experiences(user, communityId).single().games.single()
+            val republished = ExperienceDao.experiences(user, communityId).single().games.single()
             assertEquals(emptyList(), republished.library.objects)
             assertEquals(emptyList(), republished.library.logics)
         }
@@ -491,8 +491,8 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val experienceId = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
@@ -510,9 +510,9 @@ class DaoTest {
                 ),
             )
 
-            Dao.publishGame(user, experienceId, game)
+            GameDao.publishGame(user, experienceId, game)
 
-            val stored = Dao.experiences(user, communityId).single().games.single().logics.single()
+            val stored = ExperienceDao.experiences(user, communityId).single().games.single().logics.single()
             assertEquals(game.logics.single().trigger, stored.trigger)
             val moveTo = stored.actions[0] as Action.MoveTo
             assertEquals(TagFilter.Empty, moveTo.mover)
@@ -538,12 +538,12 @@ class DaoTest {
                 LegacyAction,
             )
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val experienceId = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
-            val gameId = Dao.publishGame(user, experienceId, emptyGame()).value
+            val gameId = GameDao.publishGame(user, experienceId, emptyGame()).value
             val spriteId = Tables.Sprite.select(Tables.Sprite.id).first()[Tables.Sprite.id].value
             listOf(5, null).forEachIndexed { objectIndex, legacyTag ->
                 LegacyObj.insert {
@@ -596,7 +596,7 @@ class DaoTest {
             migrateAddedColumns()
             migrateAddedColumns()
 
-            val migrated = Dao.experiences(user, communityId).single().games.single()
+            val migrated = ExperienceDao.experiences(user, communityId).single().games.single()
             assertEquals(listOf(setOf(5), emptySet()), migrated.world.objects.map { it.tags })
             val (collision, press) = migrated.logics
             assertEquals(Trigger.Collision(tagFilter(5), tagFilter(6)), collision.trigger)
@@ -608,7 +608,7 @@ class DaoTest {
             assertEquals(tagFilter(6), (moveWithin as Action.MoveWithin).mover)
             assertEquals(tagFilter(5), moveWithin.target)
 
-            Dao.publishGame(
+            GameDao.publishGame(
                 user,
                 experienceId,
                 Model.Game(
@@ -618,7 +618,7 @@ class DaoTest {
                 ),
             )
             migrateTagSets()
-            val republished = Dao.experiences(user, communityId).single().games.single()
+            val republished = ExperienceDao.experiences(user, communityId).single().games.single()
             assertEquals(listOf(setOf(1, 2)), republished.world.objects.map { it.tags })
         }
     }
@@ -629,9 +629,9 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val (alice, bob) = List(2) { caller() }
-            val aliceCommunity = Dao.createCommunity(alice).value
-            Dao.createCommunity(bob)
-            val experienceId = Dao.saveExperienceMetadata(
+            val aliceCommunity = CommunityDao.createCommunity(alice).value
+            CommunityDao.createCommunity(bob)
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 alice,
                 SaveExperienceMetadata(null, aliceCommunity, banner()),
             ).value
@@ -642,8 +642,8 @@ class DaoTest {
                 library = Model.Library(objects = listOf(Model.Obj(Model.Offset(0f, 0f), otherSprite()))),
             )
 
-            Dao.publishGame(alice, experienceId, game)
-            Dao.publishGame(alice, experienceId, game)
+            GameDao.publishGame(alice, experienceId, game)
+            GameDao.publishGame(alice, experienceId, game)
 
             val defaultAvatarAndBannerSharedByBothCommunities = 2L
             val experienceBannerAndTwoObjectSprites = 3L
@@ -651,7 +651,7 @@ class DaoTest {
                 defaultAvatarAndBannerSharedByBothCommunities + experienceBannerAndTwoObjectSprites,
                 Tables.Sprite.selectAll().count(),
             )
-            val stored = Dao.experiences(alice, communityId = aliceCommunity).single().games.first()
+            val stored = ExperienceDao.experiences(alice, communityId = aliceCommunity).single().games.first()
             assertEquals(List(3) { sprite().pixels.toList() }, stored.world.objects.map { it.sprite.pixels.toList() })
             assertEquals(otherSprite().pixels.toList(), stored.library.objects.single().sprite.pixels.toList())
         }
@@ -663,25 +663,25 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = Dao.createCommunity(user).value
-            val experienceId = Dao.saveExperienceMetadata(
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
             ).value
             fun gameOf(sprite: Sprite, id: Long? = null) =
                 Model.Game(id, Model.World(listOf(Model.Obj(Model.Offset(0f, 0f), sprite))), emptyList())
-            val firstGame = Dao.publishGame(user, experienceId, gameOf(sprite())).value
-            val secondGame = Dao.publishGame(user, experienceId, gameOf(sprite())).value
+            val firstGame = GameDao.publishGame(user, experienceId, gameOf(sprite())).value
+            val secondGame = GameDao.publishGame(user, experienceId, gameOf(sprite())).value
 
-            Dao.publishGame(user, experienceId, gameOf(otherSprite(), id = firstGame))
+            GameDao.publishGame(user, experienceId, gameOf(otherSprite(), id = firstGame))
             assertTrue(sprite().isStored())
 
-            Dao.publishGame(user, experienceId, gameOf(otherSprite(), id = secondGame))
+            GameDao.publishGame(user, experienceId, gameOf(otherSprite(), id = secondGame))
             assertFalse(sprite().isStored())
             assertTrue(otherSprite().isStored())
 
-            val newBanner = Sprite(128, 32, ByteArray(128 * 32) { 1 })
-            Dao.saveExperienceMetadata(user, SaveExperienceMetadata(experienceId, communityId, newBanner))
+            val newBanner = Sprite(128, 32, ByteArray(2560) { 1 })
+            ExperienceDao.saveExperienceMetadata(user, SaveExperienceMetadata(experienceId, communityId, newBanner))
             assertFalse(banner().isStored())
             assertTrue(newBanner.isStored())
         }
@@ -699,7 +699,7 @@ class DaoTest {
             val objSprite = legacySprite(avatar())
             legacySprite(sprite())
             val user = Uuid.random()
-            val userId = Dao.createUser(user)
+            val userId = Users.createUser(user)
             val communityId = Tables.Community.insertAndGetId {
                 it[this.avatar] = avatar.value
                 it[this.banner] = banner.value
@@ -731,7 +731,7 @@ class DaoTest {
             assertEquals(banner.value, Sprites.intern(banner()).value)
             assertEquals(
                 avatar().pixels.toList(),
-                Dao.getCommunityMetadata(caller(user)).single().icon.pixels.toList(),
+                CommunityDao.getCommunityMetadata(caller(user)).single().icon.pixels.toList(),
             )
         }
     }
@@ -744,7 +744,7 @@ class DaoTest {
             SchemaUtils.create(*gameTables.filterNot { it == Tables.Sprite }.toTypedArray())
             val original = legacySprite(banner())
             val copy = legacySprite(banner())
-            val userId = Dao.createUser(Uuid.random())
+            val userId = Users.createUser(Uuid.random())
             val communityId = Tables.Community.insertAndGetId {
                 it[avatar] = legacySprite(avatar()).value
                 it[banner] = original.value
@@ -776,6 +776,23 @@ class DaoTest {
             migrateSharedSprites()
 
             assertEquals(spriteId, Sprites.intern(sprite()))
+        }
+    }
+
+    @Test
+    fun malformedSpritesAreRefused() {
+        connectToDatabase()
+        val malformed = mapOf(
+            "has a color that isn't in the palette" to Sprite(1, 1, byteArrayOf(31)),
+            "has too few pixels" to Sprite(8, 8, ByteArray(1)),
+            "is empty" to Sprite(0, 0, ByteArray(0)),
+        )
+        transaction {
+            SchemaUtils.create(*gameTables)
+            for ((problem, sprite) in malformed) {
+                assertFailsWith<IllegalArgumentException>("a sprite that $problem") { Sprites.intern(sprite) }
+            }
+            assertTrue(Tables.Sprite.selectAll().empty())
         }
     }
 
@@ -813,9 +830,9 @@ class DaoTest {
         )
     }
 
-    private fun banner() = Sprite(128, 32, ByteArray(128 * 32))
+    private fun banner() = Sprite(128, 32, ByteArray(2560) { 2 })
 
-    private fun avatar() = Sprite(32, 32, ByteArray(640) { 3 })
+    private fun avatar() = Sprite(32, 32, ByteArray(640) { 1 })
 
     private fun emptyGame() = Model.Game(null, Model.World(emptyList()), emptyList())
 

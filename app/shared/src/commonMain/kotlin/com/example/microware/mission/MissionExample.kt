@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.model.Game
 import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.runtime.PlayGame
 import com.example.microware.game.runtime.Player
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.play.drawReplayIcon

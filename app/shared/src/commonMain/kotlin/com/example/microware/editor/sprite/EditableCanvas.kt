@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.editor.sprite.selection.FloatingSelection
 import com.example.microware.editor.sprite.selection.SelectionCanvas
@@ -48,6 +49,7 @@ import com.example.microware.ui.gestures.racing
 import com.example.microware.ui.gestures.sequence
 import com.example.microware.ui.layout.AlongToolbar
 import com.example.microware.ui.layout.WithControls
+import com.example.microware.ui.layout.endRoom
 import com.example.microware.ui.layout.insets
 import kotlin.math.abs
 import kotlin.math.floor
@@ -176,6 +178,7 @@ fun EditableCanvas(
     ) {
         when (selectedTool) {
             SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> AlongToolbar(Modifier.fillBreadth().landmark(Landmark.DrawingOptions)) {
+                val screenEdges = insets.endRoom()
                 if (selectedTool == SpriteEditorTool.Pen) {
                     BrushOptions(brush) { brush = it }
                 }
@@ -183,6 +186,10 @@ fun EditableCanvas(
                     selectedColor = selectedColor,
                     onSelectColor = { selectedColor = it },
                     modifier = Modifier.weight(1f),
+                    bleed = when (selectedTool) {
+                        SpriteEditorTool.Pen -> screenEdges.copy(start = 0.dp)
+                        else -> screenEdges
+                    },
                 )
             }
 
@@ -490,7 +497,7 @@ private fun SpriteCanvas(
                     if (selectedTool == SpriteEditorTool.Pen) sequence {
                         val visited = mutableSetOf<Cell>()
                         var previousCell: Cell? = null
-                        followDrag { change ->
+                        followStroke(expectDown()) { change ->
                             change.consume()
                             val currentCell = cellAt(change.position)
                             paintCells(cellsBetween(previousCell ?: currentCell, currentCell), visited)

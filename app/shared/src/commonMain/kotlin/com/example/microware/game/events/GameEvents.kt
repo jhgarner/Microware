@@ -56,8 +56,4 @@ fun interface LogicEvent {
         val i = logics.indexOfFirst { it.id == id }
         logics.replacingAt(i, modifyLogic(logics[i]))
     }
-
-    fun forLogic(i: Int): LogicsEvent = LogicsEvent { logics ->
-        logics.replacingAt(i, modifyLogic(logics[i]))
-    }
 }

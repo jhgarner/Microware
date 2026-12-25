@@ -16,6 +16,7 @@ import com.example.microware.getExperienceGames
 import com.example.microware.getExperienceMetadatas
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.util.Loadable
+import com.example.microware.util.attempt
 import com.example.microware.util.map
 import com.example.microware.util.produceLoadable
 import kotlinx.coroutines.launch
@@ -26,19 +27,19 @@ private data class ExperienceRun(val experience: PlayExperienceMetadata, val ses
 fun PlayPage(onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
     val experiences = produceLoadable {
         getCommunityMetadata().flatMap { community ->
-            runCatching {
+            attempt {
                 getExperienceMetadatas(community.id).filter { it.playable }.map { metadata ->
                     PlayExperienceMetadata(
                         id = metadata.id,
                         banner = runCatching { Banner(metadata.banner.load()) }.getOrElse { defaultBanner() },
                     )
                 }
-            }.getOrElse { listOf() }
+            }.orEmpty()
         }
     }
 
     PlayPage(experiences, onBack, onSaveGame) { metadata ->
-        runCatching { getExperienceGames(metadata.id).map { it.fromModel() } }.getOrElse { listOf() }
+        attempt { getExperienceGames(metadata.id).map { it.fromModel() } }.orEmpty()
     }
 }
 

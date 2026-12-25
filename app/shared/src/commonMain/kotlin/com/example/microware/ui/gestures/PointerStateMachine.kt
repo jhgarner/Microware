@@ -102,6 +102,19 @@ sealed class PointerScope {
         }
     }
 
+    /** Follows a drag that ends where it got to when it is cut short, such as by another finger. */
+    suspend fun followStroke(initial: PointerInputChange, chaser: (PointerInputChange) -> Unit) {
+        var dragging = false
+        try {
+            followDrag(initial) { change ->
+                dragging = true
+                chaser(change)
+            }
+        } catch (interruption: UnexpectedEvent) {
+            if (!dragging) throw interruption
+        }
+    }
+
     suspend fun followPinch(chaser: (Offset, Float) -> Unit): Pair<Offset, Float> {
         var first = expectDown()
         untilThrows<UnexpectedEvent> { first = expectHeld(first.id) }

@@ -9,9 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.microware.editor.EditorDrawer
+import com.example.microware.game.events.LogicEvent
 import com.example.microware.game.events.LogicsEvent
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
+import com.example.microware.game.model.Trigger
 import com.example.microware.library.Library
 import com.example.microware.library.libraryHandle
 import com.example.microware.ui.components.Handle
@@ -20,7 +22,7 @@ import com.example.microware.ui.components.Toolbar
 import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.components.trashHandle
 import com.example.microware.ui.gestures.DragController
-import com.example.microware.util.byId
+import com.example.microware.util.latest
 import com.example.microware.util.ownOrCopy
 import com.example.microware.util.upserting
 
@@ -40,20 +42,16 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
         toolbar.open(HandleSlot.Middle)
     }
 
-    val builder = when (val logic = editing) {
-        null -> LogicBuildHandler.New { trigger ->
-            val created = Logic(trigger)
-            handler { it.addingAt(0, created) }
-            editing = created
-        }
+    fun create(trigger: Trigger) {
+        val created = Logic(trigger)
+        handler { it.addingAt(0, created) }
+        editing = created
+    }
 
-        else -> LogicBuildHandler.Update(logic) { event ->
-            handler { logics ->
-                val changed = event.modifyLogic(logics.byId(logic.id) ?: logic)
-                editing = changed
-                logics.upserting(changed)
-            }
-        }
+    fun update(logic: Logic, event: LogicEvent) = handler { logics ->
+        val changed = event.modifyLogic(logics.latest(logic))
+        editing = changed
+        logics.upserting(changed)
     }
 
     Toolbar(
@@ -76,7 +74,14 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
             onTap = { edit(null) },
             onDrop = { edit(logics.ownOrCopy(it.item)) },
         ) {
-            EditorDrawer { LogicBuilder(usedTags = usedTags, handler = builder) }
+            EditorDrawer {
+                LogicBuilder(
+                    logic = editing,
+                    usedTags = usedTags,
+                    create = ::create,
+                    update = { event -> editing?.let { update(it, event) } },
+                )
+            }
         },
         library = libraryHandle(toolbar, library, dragController),
     )

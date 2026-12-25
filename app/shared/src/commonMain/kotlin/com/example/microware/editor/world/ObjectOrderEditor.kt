@@ -1,6 +1,5 @@
 package com.example.microware.editor.world
 
-import com.example.microware.ui.components.toolbarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,23 +14,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.events.WorldEvent
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
-import com.example.microware.game.sprite.Sprite
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.ui.components.Grid
+import com.example.microware.ui.components.toolbarClearance
 import com.example.microware.ui.icons.drawLogicTags
 import com.example.microware.ui.layout.insets
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.collections.immutable.toPersistentList
 
 private val ObjectOrderCardHeight = 88.dp
@@ -100,7 +94,6 @@ private fun ObjectOrderCard(
     Row(
         modifier = modifier
             .fillMaxSize()
-//            .padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics { contentDescription = "Reorder object" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -114,25 +107,7 @@ private fun ObjectOrderCard(
             }
         }
         Canvas(Modifier.size(72.dp)) {
-            drawSpriteFit(obj.sprite)
+            drawFitted(obj.sprite)
         }
     }
-}
-
-internal fun DrawScope.drawSpriteFit(sprite: Sprite) {
-    val scale = min(
-        size.width / sprite.width,
-        size.height / sprite.height,
-    )
-    val width = (sprite.width * scale).roundToInt().coerceAtLeast(1)
-    val height = (sprite.height * scale).roundToInt().coerceAtLeast(1)
-    drawImage(
-        image = sprite.bitmap,
-        dstOffset = IntOffset(
-            ((size.width - width) / 2f).roundToInt(),
-            ((size.height - height) / 2f).roundToInt(),
-        ),
-        dstSize = IntSize(width, height),
-        filterQuality = FilterQuality.None,
-    )
 }

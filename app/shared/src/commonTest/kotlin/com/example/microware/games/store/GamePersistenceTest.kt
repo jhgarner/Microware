@@ -167,6 +167,13 @@ class GamePersistenceTest {
         assertEquals(TagFilter.Empty, (loaded.actions.single() as Action.MoveTo).mover)
     }
 
+    @Test
+    fun identicalGamesStayApart() {
+        val games = gamesStore("""{"games":[$readable,$readable]}""").load()
+
+        assertEquals(2, games.map { it.id }.distinct().size)
+    }
+
     private val storedSprite = Json.encodeToString(SpriteCodec.encode(Sprite.empty(1, 1)))
 
     private val storage = mutableMapOf<String, String>()

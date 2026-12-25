@@ -47,8 +47,9 @@ import com.example.microware.ui.icons.drawHomePlayIcon
 import com.example.microware.ui.icons.drawMissionIcon
 import com.example.microware.ui.layout.CenterAfterLead
 import com.example.microware.ui.layout.insets
-import kotlinx.coroutines.delay
+import com.example.microware.util.attempt
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 enum class HomeNavigation { Editor, Play, Community, Missions }
 
@@ -57,7 +58,7 @@ enum class HomeNavigation { Editor, Play, Community, Missions }
 fun Home(navigate: (HomeNavigation) -> Unit) {
     var importantMessage by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     LaunchedEffect(Unit) {
-        val server = runCatching { getVersion() }.getOrNull()
+        val server = attempt { getVersion() }
         if (server == null || server.version.length > 12) {
             importantMessage = {
                 Text("The server is not responding. The app will probably not work. ${server?.version.orEmpty()}")
@@ -151,7 +152,7 @@ private fun HomeButtons(navigate: (HomeNavigation) -> Unit, modifier: Modifier =
 private fun Banners(modifier: Modifier = Modifier) {
     var banners by remember { mutableStateOf(listOf<Banner>()) }
     LaunchedEffect(Unit) {
-        val sprites = runCatching { getBanners() }.getOrElse { listOf() }
+        val sprites = attempt { getBanners() }.orEmpty()
         banners = sprites.map { runCatching { Banner(it.load()) }.getOrElse { defaultBanner() } }
     }
     val pagerState = rememberPagerState(initialPage = 500) { banners.size * 1000 }

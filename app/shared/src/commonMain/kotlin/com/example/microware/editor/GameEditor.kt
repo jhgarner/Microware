@@ -1,10 +1,5 @@
 package com.example.microware.editor
 
-import com.example.microware.game.runtime.GameResult
-import com.example.microware.guide.Landmark
-import com.example.microware.guide.LocalGuide
-import com.example.microware.guide.landmark
-import com.example.microware.ui.layout.PagerAlongToolbar
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,16 +32,21 @@ import com.example.microware.editor.world.rememberWorldEditorState
 import com.example.microware.game.events.GameEvents
 import com.example.microware.game.events.LibraryEvent
 import com.example.microware.game.model.Game
+import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.runtime.PlayGame
 import com.example.microware.game.runtime.Player
+import com.example.microware.guide.Landmark
+import com.example.microware.guide.LocalGuide
+import com.example.microware.guide.landmark
 import com.example.microware.library.GlobalLogics
 import com.example.microware.library.GlobalObjects
 import com.example.microware.library.Library
 import com.example.microware.library.LocalShelf
 import com.example.microware.platform.SystemBackHandler
-import com.example.microware.ui.components.HiddenToolbar
-import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.components.BackButton
+import com.example.microware.ui.components.HiddenToolbar
 import com.example.microware.ui.components.IconButton
+import com.example.microware.ui.components.rememberToolbarState
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.ui.icons.drawLogicIcon
 import com.example.microware.ui.icons.drawObjectOrderIcon
@@ -54,6 +54,7 @@ import com.example.microware.ui.icons.drawPlayIcon
 import com.example.microware.ui.icons.drawPublishIcon
 import com.example.microware.ui.icons.drawWorldIcon
 import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.PagerAlongToolbar
 import com.example.microware.ui.layout.StackScope
 import com.example.microware.ui.layout.WithHeader
 
@@ -68,7 +69,6 @@ fun BoxWithConstraintsScope.GameEditor(
     onPlayed: (GameResult) -> Unit = {},
 ) {
     var page by remember { mutableStateOf(GameEditorPage.World) }
-    var lastEditorPage by remember { mutableStateOf(GameEditorPage.World) }
     var playSession by remember { mutableStateOf(0) }
     val worldEditorState = rememberWorldEditorState()
     val worldToolbar = rememberToolbarState(worldEditorState.dragController)
@@ -77,12 +77,6 @@ fun BoxWithConstraintsScope.GameEditor(
     var playedOut by remember(playSession) { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = GameEditorPage.World.ordinal) {
         GameEditorPage.entries.size
-    }
-
-    LaunchedEffect(pagerState.settledPage) {
-        GameEditorPage.entries[pagerState.settledPage]
-            .takeUnless { it == GameEditorPage.Play }
-            ?.let { lastEditorPage = it }
     }
 
     LaunchedEffect(page) {
@@ -94,10 +88,8 @@ fun BoxWithConstraintsScope.GameEditor(
 
     val toolbarPage = GameEditorPage.entries[pagerState.targetPage]
 
-    val onPageChange1 = { selectedPage: GameEditorPage ->
-        if (selectedPage == GameEditorPage.Play) {
-            playSession++
-        }
+    fun openPage(selectedPage: GameEditorPage) {
+        if (selectedPage == GameEditorPage.Play) playSession++
         page = selectedPage
     }
     SystemBackHandler(onBack = onBack)
@@ -122,7 +114,7 @@ fun BoxWithConstraintsScope.GameEditor(
                     playedOut = playedOut,
                     canPublish = publish != null,
                     onBack = onBack,
-                    onPageChange = onPageChange1,
+                    onPageChange = ::openPage,
                 )
             },
         ) {

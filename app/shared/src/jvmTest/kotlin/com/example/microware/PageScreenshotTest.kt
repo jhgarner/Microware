@@ -17,6 +17,7 @@ import com.example.microware.community.Banner
 import com.example.microware.community.CommunityArtwork
 import com.example.microware.community.CommunityEditor
 import com.example.microware.community.CommunityTab
+import com.example.microware.community.DurableId
 import com.example.microware.community.ExperiencePage
 import com.example.microware.community.JoinCommunity
 import com.example.microware.community.PublishedGames
@@ -50,6 +51,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import kotlin.random.Random
+import kotlin.uuid.Uuid
 
 /** Screenshots of the play and community pages in each screen shape. */
 @RunWith(Parameterized::class)
@@ -69,13 +72,18 @@ class PageScreenshotTest(private val screen: Screen) {
         fun screens() = Screen.entries
     }
 
+    /** Seeded so that the user's icon and the community's code look the same in every run. */
+    private val random = Random(1)
+    private val user = User(Uuid.fromLongs(random.nextLong(), random.nextLong()))
+    private val code = DurableId(random.nextLong())
+
     private fun show(content: @Composable BoxWithConstraintsScope.() -> Unit) =
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalInsets provides Insets(screen.insets, LocalDensity.current),
                 LocalDrawerLayer provides DrawerLayer(),
                 LocalToolbarSide provides ToolbarSide.of(screen.size.width, screen.size.height),
-                LocalUser provides User(),
+                LocalUser provides user,
             ) {
                 BoxWithConstraints(
                     Modifier.size(screen.size).background(Palette.OffWhite.color),
@@ -134,7 +142,7 @@ class PageScreenshotTest(private val screen: Screen) {
 
     private fun showCommunityEditor(tab: CommunityTab) = show {
         CommunityEditor(
-            draft = newCommunityDraft().copy(serverId = 1),
+            draft = newCommunityDraft().copy(serverId = 1, code = code),
             tab = tab,
             onTabChange = {},
             onChange = {},

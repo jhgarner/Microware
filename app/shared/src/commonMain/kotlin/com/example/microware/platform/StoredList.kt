@@ -34,11 +34,11 @@ internal class StoredList<Item, Record>(
                 write("$key.unreadable", encoded)
                 return emptyList()
             }
-        val results = records.associateWith { record ->
-            runCatching { toItem(json.decodeFromJsonElement(serializer, record)) }
+        val results = records.map { record ->
+            record to runCatching { toItem(json.decodeFromJsonElement(serializer, record)) }
         }
-        unreadable = records.filter { results.getValue(it).isFailure }
-        return records.mapNotNull { results.getValue(it).getOrNull() }
+        unreadable = results.filter { (_, item) -> item.isFailure }.map { (record) -> record }
+        return results.mapNotNull { (_, item) -> item.getOrNull() }
     }
 
     fun save(items: List<Item>) {

@@ -76,7 +76,7 @@ internal fun SelectionCanvas(
                         val handle = startGeometry.handleAt(initial.position, startBounds, 20.dp.toPx())
                             ?: unexpected(initial)
                         var bounds = startBounds
-                        followDrag(initial) { change ->
+                        followStroke(initial) { change ->
                             change.consume()
                             val delta = startGeometry.cellDelta(initial.position, change.position)
                             bounds = startBounds.moved(handle, delta.col, delta.row)
@@ -91,7 +91,7 @@ internal fun SelectionCanvas(
                             ?.takeIf { startGeometry.cellAt(initial.position) in it.bounds }
                             ?: unexpected(initial)
                         var moved = start
-                        followDrag(initial) { change ->
+                        followStroke(initial) { change ->
                             change.consume()
                             val delta = startGeometry.cellDelta(initial.position, change.position)
                             moved = start.movedBy(delta.row, delta.col)
@@ -104,7 +104,7 @@ internal fun SelectionCanvas(
                         val startGeometry = geometry()
                         val anchor = startGeometry.cellAt(initial.position)
                         var bounds = boundsSpanning(anchor, anchor)
-                        followDrag(initial) { change ->
+                        followStroke(initial) { change ->
                             change.consume()
                             bounds = boundsSpanning(anchor, startGeometry.cellAt(change.position))
                             pendingBounds = bounds

@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.microware.game.sprite.drawFitted
 import com.example.microware.getExperienceGames
 import com.example.microware.saveExperienceMetadata
 import com.example.microware.ui.components.IconButton
