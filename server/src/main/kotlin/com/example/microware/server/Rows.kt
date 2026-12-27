@@ -3,6 +3,7 @@ package com.example.microware.server
 import com.example.microware.core.Model.Sprite
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Parameter
 import com.example.microware.game.model.Selector
@@ -22,6 +23,11 @@ internal fun ResultRow.toSprite() = Sprite(
     width = this[Tables.Sprite.width],
     height = this[Tables.Sprite.height],
     pixels = this[Tables.Sprite.pixels],
+)
+
+internal fun ResultRow.toSettings() = GameSettings(
+    deciseconds = this[Tables.Game.deciseconds],
+    timeoutResult = this[Tables.Game.timeoutResult],
 )
 
 internal fun TagFilter.toColumn(): List<Int> = tags.map(LogicTag::tag)

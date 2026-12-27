@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawWinIcon
 import com.example.microware.ui.layout.AlongToolbar

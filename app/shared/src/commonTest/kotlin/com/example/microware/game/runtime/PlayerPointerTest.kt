@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.TagFilter
@@ -124,7 +125,7 @@ class PlayerPointerTest {
             positions = mapOf(tag to Offset.Zero),
         )
         player.press(Offset(0.5f, 0.5f))
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         player.movePointer(null)
         player.release()

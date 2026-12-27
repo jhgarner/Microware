@@ -68,9 +68,20 @@ private val SlideToGoal = RulePlan(
     speeds = 100..300,
 )
 
+private val TapBallIntoGoal = missionBanner(
+    backdrop { x, y ->
+        val fromEdge = minOf(64f - abs(x), 16f - abs(y))
+        if (fromEdge in 2f..3f || abs(x) < 1f) Palette.OffWhite else Palette.Forest
+    },
+    Ball.sketch.at(24, 16),
+    *pressAt(24, 16, radius = 13f),
+    Goal.sketch.at(104, 16),
+)
+
 /** Tapping a ball slides it into a goal, which teaches moving one object to another and how fast. */
 val MoveToMission = Mission(
     id = "move-to",
+    banner = TapBallIntoGoal,
     start = Game(world = World(persistentListOf(Field)), logics = persistentListOf(WinInGoal)),
     parts = listOf(Ball, Goal, SlideToGoal),
 )

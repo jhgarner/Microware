@@ -4,14 +4,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.microware.game.model.Game
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.runtime.Player
 import kotlin.random.Random
 
 sealed interface PlayPhase {
-    data object Ready : PlayPhase
-    data class Playing(val player: Player) : PlayPhase
-    data class Feedback(val result: GameResult) : PlayPhase
+    /** A phase of playing a game once. */
+    sealed interface Attempt : PlayPhase
+
+    data object Ready : Attempt
+
+    /** A phase that shows the game of a [player]. */
+    sealed interface InGame : Attempt {
+        val player: Player
+    }
+
+    data class Playing(override val player: Player) : InGame
+    data class Feedback(override val player: Player, val result: GameResult) : InGame
     data object SpeedUp : PlayPhase
     data class Paused(val previous: PlayPhase) : PlayPhase
     data object GameOver : PlayPhase
@@ -78,7 +87,7 @@ class PlaySession(games: List<Game>, private val random: Random = Random.Default
 
         completed++
         if (result == GameResult.Won) score++ else lives--
-        val feedback = PlayPhase.Feedback(result)
+        val feedback = PlayPhase.Feedback(player, result)
         transition(if (paused != null) PlayPhase.Paused(feedback) else feedback)
     }
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,8 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
-import com.example.microware.Palette
-import com.example.microware.ui.layout.insets
+import com.example.microware.game.model.GameResult
 
 /** Shows a game being played, and lets the player touch it while it is [active]. */
 @Composable
@@ -29,7 +27,6 @@ fun Player.PlayGame(
     active: Boolean = true,
     speed: Float = 1f,
     modifier: Modifier = Modifier,
-    applyInsets: Boolean = true,
     onFinished: (GameResult) -> Unit = {},
 ) {
     var canvasSize by remember(this) { mutableStateOf(IntSize.Zero) }
@@ -39,7 +36,6 @@ fun Player.PlayGame(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .then(if (applyInsets) Modifier.padding(insets.asPadding()) else Modifier)
             .clipToBounds()
             .onSizeChanged { canvasSize = it }
             .pointerInput(this, canvasSize, active) {
@@ -49,15 +45,12 @@ fun Player.PlayGame(
         val frame = gameFrame(size)
         if (frame.scale <= 0f) return@Canvas
 
-        drawObjects(objects, sprites, frame)
+        drawObjects(sprites, frame)
         drawTimerBorder(
             frame = frame,
-            progress = elapsedMs().toFloat() / Player.GameDurationMillis,
-            color = when (winState) {
-                WinState.Playing -> if (result == null) Palette.Yellow.color else Palette.Red.color
-                WinState.Won -> Palette.Green.color
-                WinState.Lost -> Palette.Red.color
-            },
+            progress = elapsedMs().toFloat() / durationMillis,
+            ending = ending,
+            decided = winState != WinState.Playing,
         )
     }
 }

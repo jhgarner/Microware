@@ -1,18 +1,33 @@
 package com.example.microware.game.runtime
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.model.WorldHeight
 import com.example.microware.game.model.WorldWidth
 import com.example.microware.game.sprite.scaled
+import com.example.microware.ui.icons.drawLoseIcon
+import com.example.microware.ui.icons.drawWinIcon
 import kotlin.math.min
 
 /** Where the game shows on a canvas, as large as fits. */
@@ -44,7 +59,7 @@ internal fun gameFrame(canvasSize: Size): GameFrame {
 }
 
 /** The bitmaps of [objects], scaled up once for as long as the game keeps its size. */
-internal class ScaledSprites(private val objects: List<ObjectState>) {
+internal class ScaledSprites(val objects: List<ObjectState>) {
     private var scale = Float.NaN
     private var bitmaps = emptyList<ImageBitmap>()
 
@@ -63,7 +78,7 @@ private fun ImageBitmap.scaledBy(scale: Float) = scaled(
     height = (height * scale).toInt().coerceAtLeast(1),
 )
 
-internal fun DrawScope.drawObjects(objects: List<ObjectState>, sprites: ScaledSprites, frame: GameFrame) {
+internal fun DrawScope.drawObjects(sprites: ScaledSprites, frame: GameFrame) {
     val bitmaps = sprites.at(frame.scale)
     clipRect(
         left = frame.rect.left,
@@ -71,52 +86,81 @@ internal fun DrawScope.drawObjects(objects: List<ObjectState>, sprites: ScaledSp
         right = frame.rect.right,
         bottom = frame.rect.bottom,
     ) {
-        for ((obj, bitmap) in objects.zip(bitmaps)) {
+        for ((obj, bitmap) in sprites.objects.zip(bitmaps)) {
             drawImage(bitmap, topLeft = frame.origin + obj.offset * frame.scale)
         }
     }
 }
 
-internal fun DrawScope.drawTimerBorder(frame: GameFrame, progress: Float, color: Color) {
-    val strokeWidth = 4.dp.toPx()
-    val left = frame.rect.left + strokeWidth / 2f
-    val top = frame.rect.top + strokeWidth / 2f
-    val right = frame.rect.right - strokeWidth / 2f
-    val bottom = frame.rect.bottom - strokeWidth / 2f
-    val points = listOf(
-        Offset((left + right) / 2f, top),
-        Offset(left, top),
-        Offset(left, bottom),
-        Offset(right, bottom),
-        Offset(right, top),
-        Offset((left + right) / 2f, top),
-    )
-    val lengths = points.zipWithNext { start, end -> (end - start).getDistance() }
+/** How much of the timer border always shows how the game is about to end. */
+private const val EndingShare = .05f
 
-    for ((start, end) in points.zipWithNext()) {
-        drawLine(
-            color = Palette.Black.color,
-            start = start,
-            end = end,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Butt,
-        )
+/**
+ * A ring that fills up as time passes. Its last stretch has the color of the [ending] from the
+ * start, and the rest takes on that color once it reaches it, or as soon as the ending is [decided].
+ */
+internal fun DrawScope.drawTimerBorder(
+    frame: GameFrame,
+    progress: Float,
+    ending: GameResult,
+    decided: Boolean = false,
+) {
+    val strokeWidth = 4.dp.toPx()
+    val border = frame.rect.deflate(strokeWidth / 2f)
+    val corners = listOf(border.topLeft, border.bottomLeft, border.bottomRight, border.topRight)
+    val ring = Path().apply {
+        moveTo(border.topCenter.x, border.topCenter.y)
+        corners.forEach { lineTo(it.x, it.y) }
+        close()
+    }
+    val measure = PathMeasure().apply { setPath(ring, forceClosed = false) }
+
+    fun drawStretch(from: Float, to: Float, color: Color) {
+        val stretch = Path()
+        measure.getSegment(from * measure.length, to * measure.length, stretch)
+        drawPath(stretch, color, style = Stroke(strokeWidth))
     }
 
-    var remaining = lengths.sum() * progress
-    for (index in lengths.indices) {
-        if (remaining <= 0f) break
-        val start = points[index]
-        val end = points[index + 1]
-        val length = lengths[index]
-        val segmentProgress = (remaining / length).coerceAtMost(1f)
-        drawLine(
-            color = color,
-            start = start,
-            end = start + (end - start) * segmentProgress,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Butt,
-        )
-        remaining -= length
+    val endingColor = when (ending) {
+        GameResult.Won -> Palette.Green.color
+        GameResult.Lost -> Palette.Red.color
+    }
+    val endingStart = 1f - EndingShare
+    val finished = progress >= 1f
+    drawPath(ring, if (finished) endingColor else Palette.Black.color, style = Stroke(strokeWidth))
+    if (finished) return
+    drawStretch(endingStart, 1f, endingColor)
+    drawStretch(0f, endingStart * progress, if (decided) endingColor else Palette.Yellow.color)
+}
+
+/** The icon for the [result] over the middle of a game, [t] of the way through its animation. */
+internal fun DrawScope.drawResult(result: GameResult, frame: GameFrame, t: Float) {
+    val icon = Rect(frame.rect.center, radius = frame.size.width * .3f)
+    inset(icon.left, icon.top, size.width - icon.right, size.height - icon.bottom) {
+        when (result) {
+            GameResult.Won -> {
+                drawCircle(Palette.Green.color)
+                drawWinIcon(t)
+            }
+
+            GameResult.Lost -> drawLoseIcon()
+        }
     }
 }
+
+@Preview
+@Composable
+fun TimerBorderPreview() = Column(Modifier.background(Palette.OffWhite.color)) {
+    for (ending in GameResult.entries) {
+        Row {
+            for (progress in listOf(0f, .5f, .97f, 1f)) TimerBorderSample(progress, ending)
+            TimerBorderSample(progress = .5f, ending, decided = true)
+        }
+    }
+}
+
+@Composable
+private fun TimerBorderSample(progress: Float, ending: GameResult, decided: Boolean = false) =
+    Canvas(Modifier.padding(4.dp).size(64.dp, 128.dp)) {
+        drawTimerBorder(gameFrame(size), progress, ending, decided)
+    }

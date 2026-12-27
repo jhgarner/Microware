@@ -57,7 +57,7 @@ internal fun MissionComplete(onSaveGame: () -> Unit, onContinue: () -> Unit) {
     }
 }
 
-internal fun DrawScope.drawBigWin(t: Float) {
+private fun DrawScope.drawBigWin(t: Float) {
     drawCircle(Palette.Green.color, size.minDimension * .48f)
     drawWinIcon(t)
 }

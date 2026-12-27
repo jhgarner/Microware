@@ -256,7 +256,14 @@ class ToolbarScreenshotTest {
         shot("editor_objects")
         composeRule.onNodeWithContentDescription("Edit logic").performClick()
         shot("editor_logic")
+        composeRule.onNodeWithContentDescription("Game settings").performClick()
+        shot("editor_settings")
+        composeRule.onNodeWithContentDescription("Result when time runs out").performClick()
+        shot("editor_settings_win")
+        // The game plays over and over, so it never settles.
+        composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription("Play game").performClick()
+        composeRule.mainClock.advanceTimeBy(1_500)
         shot("editor_play")
     }
 

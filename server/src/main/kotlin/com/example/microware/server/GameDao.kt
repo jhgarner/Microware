@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -24,6 +25,7 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 
 internal object GameDao {
     fun experienceGames(caller: Caller, experienceId: Long): List<Game> {
@@ -184,7 +186,13 @@ internal object GameDao {
                 }
             }
 
+        val gameRows = (Tables.Game leftJoin Tables.Sprite)
+            .selectAll()
+            .where { Tables.Game.id inList gameIds }
+            .associateBy { row -> row[Tables.Game.id] }
+
         return gameIds.associate { gameId ->
+            val row = gameRows.getValue(gameId)
             val game = Contents(gameId.value, shelved = false)
             val library = Contents(gameId.value, shelved = true)
             gameId.value to Game(
@@ -195,6 +203,8 @@ internal object GameDao {
                     objects = objectsByContents[library].orEmpty(),
                     logics = logicsByContents[library].orEmpty(),
                 ),
+                settings = row.toSettings(),
+                banner = row[Tables.Game.banner]?.let { row.toSprite() },
             )
         }
     }
@@ -202,16 +212,17 @@ internal object GameDao {
     private fun writeGame(user: Requester, game: Game): EntityID<Long> {
         val gameId = game.id
         if (gameId != null) {
-            val dbGame = Tables.Game.select(Tables.Game.owner)
+            val dbGame = Tables.Game.select(Tables.Game.owner, Tables.Game.banner)
                 .where(Tables.Game.id.eq(gameId))
                 .firstOrNull()
             if (dbGame != null && user.owns(dbGame[Tables.Game.owner])) {
                 val oldSprites = Tables.Obj
                     .select(Tables.Obj.sprite)
                     .where { Tables.Obj.game eq gameId }
-                    .map { it[Tables.Obj.sprite] }
+                    .map { it[Tables.Obj.sprite] } + listOfNotNull(dbGame[Tables.Game.banner])
                 Tables.Obj.deleteWhere { this.game eq gameId }
                 Tables.Trigger.deleteWhere { this.game eq gameId }
+                Tables.Game.update({ Tables.Game.id eq gameId }) { it.setOwnColumns(game) }
                 val gameEntityId = EntityID(gameId, Tables.Game)
                 writeContents(gameEntityId, game)
                 Sprites.release(oldSprites)
@@ -224,9 +235,16 @@ internal object GameDao {
     private fun createGame(userId: EntityID<Long>, game: Game): EntityID<Long> {
         val gameId = Tables.Game.insertAndGetId {
             it[owner] = userId
+            it.setOwnColumns(game)
         }
         writeContents(gameId, game)
         return gameId
+    }
+
+    private fun UpdateBuilder<*>.setOwnColumns(game: Game) {
+        this[Tables.Game.deciseconds] = game.settings.deciseconds
+        this[Tables.Game.timeoutResult] = game.settings.timeoutResult
+        this[Tables.Game.banner] = game.banner?.let(Sprites::intern)
     }
 
     private fun writeContents(gameId: EntityID<Long>, game: Game) {

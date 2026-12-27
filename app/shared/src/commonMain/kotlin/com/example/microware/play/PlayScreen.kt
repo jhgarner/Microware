@@ -25,14 +25,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.microware.Palette
 import com.example.microware.game.model.Game
-import com.example.microware.game.runtime.GameResult
-import com.example.microware.game.runtime.PlayGame
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawBackIcon
-import com.example.microware.ui.icons.drawLoseIcon
 import com.example.microware.ui.icons.drawPlayIcon
-import com.example.microware.ui.icons.drawTapIcon
 import com.example.microware.ui.icons.drawWinIcon
 import com.example.microware.ui.layout.TowardToolbar
 import com.example.microware.ui.layout.insets
@@ -80,24 +76,16 @@ internal fun PlayScreen(
         PlayHud(session, Modifier.fillBreadth())
         Box(Modifier.weight(1f).fillBreadth(), contentAlignment = Alignment.Center) {
             when (shownPhase) {
-                is PlayPhase.Playing -> shownPhase.player.PlayGame(
-                    active = phase is PlayPhase.Playing,
+                is PlayPhase.Attempt -> AttemptScene(
+                    phase = shownPhase,
+                    banner = session.game.banner,
+                    progress = session::phaseProgress,
+                    active = phase !is PlayPhase.Paused,
                     speed = session.speed,
-                    modifier = Modifier.testTag("play-game"),
-                    applyInsets = false,
-                    onFinished = { session.finish(shownPhase.player, it) },
+                    onFinished = { result ->
+                        (shownPhase as? PlayPhase.Playing)?.let { session.finish(it.player, result) }
+                    },
                 )
-
-                PlayPhase.Ready -> PhaseArtwork {
-                    drawTapIcon(session.phaseProgress)
-                }
-
-                is PlayPhase.Feedback -> PhaseArtwork {
-                    if (shownPhase.result == GameResult.Won) {
-                        drawCircle(Palette.Green.color, size.minDimension * .48f)
-                        drawWinIcon(session.phaseProgress)
-                    } else drawLoseIcon()
-                }
 
                 PlayPhase.SpeedUp -> PhaseArtwork {
                     drawSpeedIcon(arrowCount = session.speedTier + 1, t = session.phaseProgress)

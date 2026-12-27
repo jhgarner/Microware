@@ -1,8 +1,8 @@
 package com.example.microware.play
 
 import com.example.microware.game.model.Game
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.model.World
-import com.example.microware.game.runtime.GameResult
 import com.example.microware.game.runtime.Player
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.random.Random
@@ -33,11 +33,11 @@ class PlaySessionTest {
         session.finish(firstPlayer, GameResult.Won)
         session.finish(firstPlayer, GameResult.Lost)
 
-        assertEquals(PlayPhase.Feedback(GameResult.Won), session.phase)
+        assertEquals(PlayPhase.Feedback(firstPlayer, GameResult.Won), session.phase)
         assertEquals(1, session.score)
         assertEquals(PlaySession.StartingLives, session.lives)
         session.advance(699)
-        assertEquals(PlayPhase.Feedback(GameResult.Won), session.phase)
+        assertEquals(PlayPhase.Feedback(firstPlayer, GameResult.Won), session.phase)
 
         session.advance(1)
         assertEquals(PlayPhase.Ready, session.phase)
@@ -56,7 +56,7 @@ class PlaySessionTest {
             val player = startAttempt(session)
             session.finish(player, GameResult.Lost)
 
-            assertEquals(PlayPhase.Feedback(GameResult.Lost), session.phase)
+            assertEquals(PlayPhase.Feedback(player, GameResult.Lost), session.phase)
             assertEquals(PlaySession.StartingLives - attempt - 1, session.lives)
             session.advance(700)
 
@@ -89,13 +89,13 @@ class PlaySessionTest {
         session.pause()
         session.finish(player, GameResult.Won)
 
-        assertEquals(PlayPhase.Paused(PlayPhase.Feedback(GameResult.Won)), session.phase)
+        assertEquals(PlayPhase.Paused(PlayPhase.Feedback(player, GameResult.Won)), session.phase)
         session.advance(700)
         assertEquals(0L, session.phaseElapsedMs)
 
         session.resume()
         session.advance(699)
-        assertEquals(PlayPhase.Feedback(GameResult.Won), session.phase)
+        assertEquals(PlayPhase.Feedback(player, GameResult.Won), session.phase)
         session.advance(1)
         assertEquals(PlayPhase.Ready, session.phase)
     }

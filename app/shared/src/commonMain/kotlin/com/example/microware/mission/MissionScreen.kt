@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import com.example.microware.editor.GameEditor
 import com.example.microware.game.events.GameEvents
 import com.example.microware.game.model.Game
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.guide.Guide
 import com.example.microware.guide.GuideSurface
 import com.example.microware.guide.LocalGuide

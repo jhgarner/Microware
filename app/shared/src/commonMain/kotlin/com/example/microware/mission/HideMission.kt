@@ -24,18 +24,20 @@ private const val VinesHeight = WorldHeight - GroundHeight
 /** Dangling vines with gaps in between, since a tiger that can't be seen can't be found. */
 private val Vines = Obj(
     offset = Offset.Zero,
-    sprite = sketch(WorldWidth, VinesHeight) { x, y ->
-        val sway = 3f * sin(y * 2 * PI.toFloat() / 52f)
-        val strand = (x + sway + WorldWidth).mod(16f) - 8f
-        val leaf = (y + VinesHeight).mod(14f) - 7f
-        when {
-            abs(strand) < 1.5f -> Palette.Forest
-            hypot(strand - 3.5f, leaf * 1.2f) < 4f -> Palette.Green
-            hypot(strand + 3.5f, (abs(leaf) - 7f) * 1.2f) < 4f -> Palette.Forest
-            else -> Palette.Clear
-        }
-    },
+    sprite = sketch(WorldWidth, VinesHeight, ::paintVines),
 )
+
+private fun paintVines(x: Float, y: Float): Palette {
+    val sway = 3f * sin(y * 2 * PI.toFloat() / 52f)
+    val strand = (x + sway + WorldWidth).mod(16f) - 8f
+    val leaf = (y + VinesHeight).mod(14f) - 7f
+    return when {
+        abs(strand) < 1.5f -> Palette.Forest
+        hypot(strand - 3.5f, leaf * 1.2f) < 4f -> Palette.Green
+        hypot(strand + 3.5f, (abs(leaf) - 7f) * 1.2f) < 4f -> Palette.Forest
+        else -> Palette.Clear
+    }
+}
 
 /**
  * Hides the tiger that waits to be revealed. It stays clear of the vines, as the hidden tiger could
@@ -56,20 +58,22 @@ private val TagVines = TagPlan(Vines, LogicTag(26))
 
 private val Tiger = ObjectPlan(
     tag = LogicTag(8),
-    sketch = sketch { x, y ->
-        val isEar = hypot(abs(x) - 6.5f, y + 6.5f) < 3f
-        val isStripe = (abs(x) > 5f && y.mod(4f) < 1.5f) || (abs(x) < 1f && y < -4f)
-        when {
-            hypot(x, y - 1f) > 9f -> if (isEar) Palette.Orange else Palette.Clear
-            hypot(abs(x) - 3.5f, y + 1f) < 1.5f -> Palette.Black
-            abs(x) < 2f && y in 2f..4f -> Palette.Black
-            hypot(x, y - 5f) < 4f -> Palette.OffWhite
-            isStripe -> Palette.Black
-            else -> Palette.Orange
-        }
-    },
+    sketch = sketch(paint = ::paintTiger),
     area = Rect(left = 20f, top = 24f, right = 108f, bottom = 184f),
 )
+
+private fun paintTiger(x: Float, y: Float): Palette {
+    val isEar = hypot(abs(x) - 6.5f, y + 6.5f) < 3f
+    val isStripe = (abs(x) > 5f && y.mod(4f) < 1.5f) || (abs(x) < 1f && y < -4f)
+    return when {
+        hypot(x, y - 1f) > 9f -> if (isEar) Palette.Orange else Palette.Clear
+        hypot(abs(x) - 3.5f, y + 1f) < 1.5f -> Palette.Black
+        abs(x) < 2f && y in 2f..4f -> Palette.Black
+        hypot(x, y - 5f) < 4f -> Palette.OffWhite
+        isStripe -> Palette.Black
+        else -> Palette.Orange
+    }
+}
 
 /** Has to end up entirely within the ground. */
 private val FrontTiger = CopyPlan(
@@ -98,6 +102,18 @@ private val Reveal = RulePlan(
     speeds = Instant..Instant,
 )
 
+private val Vine = sketch(width = 16, height = 32) { x, y -> paintVines(x + 8f, y) }
+
+/** Peeks out between two vines, larger than in the game so that its face is easy to make out. */
+private val FindTiger = missionBanner(
+    backdrop { _, _ -> Palette.Tan },
+    Vines.sprite.at(64, 16),
+    sketch(width = 32, height = 32) { x, y -> paintTiger(x / 1.5f, y / 1.5f) }.at(64, 16),
+    Vine.at(48, 16),
+    Vine.at(82, 16),
+    *pressAt(77, 19, radius = 6f),
+)
+
 /**
  * Tapping the tiger hiding behind some vines brings it out in front, which teaches layers, random
  * places and making copies with the library. There are really two tigers: the one in front waits
@@ -105,6 +121,7 @@ private val Reveal = RulePlan(
  */
 val HideMission = Mission(
     id = "hide",
+    banner = FindTiger,
     start = Game(world = World(persistentListOf(Vines, Ground)), logics = persistentListOf()),
     parts = listOf(
         TagVines,

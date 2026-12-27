@@ -120,6 +120,10 @@ afterEvaluate {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+}
+
 roborazzi {
     @OptIn(ExperimentalRoborazziApi::class)
     generateComposePreviewDesktopTests {

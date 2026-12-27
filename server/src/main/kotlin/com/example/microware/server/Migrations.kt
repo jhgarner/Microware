@@ -62,19 +62,22 @@ private val addedColumns = listOf(
     Tables.Obj.shelved,
     Tables.Trigger.shelved,
     Tables.User.secretHash,
+    Tables.Game.deciseconds,
+    Tables.Game.timeoutResult,
+    Tables.Game.banner,
 )
 
 /**
- * Databases that predate collision counts, action parameters, game libraries and user secrets gain
- * their columns. Existing collisions need one object, existing actions keep selecting by tag,
- * existing objects and logic belong to their game rather than its library and existing users are
- * claimed by the first secret they send.
+ * Databases that predate collision counts, action parameters, game libraries, user secrets and game
+ * settings and banners gain their columns. Existing collisions need one object, existing actions keep selecting
+ * by tag, existing objects and logic belong to their game rather than its library, existing users
+ * are claimed by the first secret they send and existing games are lost after three seconds.
  */
 internal fun migrateAddedColumns() {
     transaction {
         addedColumns
             .filterNot { hasColumn(it.table, it.name) }
-            .flatMap { it.createStatement() }
+            .flatMap { it.createStatement() + it.foreignKey?.createStatement().orEmpty() }
             .forEach { exec(it) }
     }
 }

@@ -14,8 +14,6 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.LocalUser
 import com.example.microware.core.AvatarHeight
 import com.example.microware.core.AvatarWidth
-import com.example.microware.core.BannerHeight
-import com.example.microware.core.BannerWidth
 import com.example.microware.core.Model
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.Sprite.Companion.load
@@ -63,7 +61,7 @@ internal fun newCommunityDraft() = CommunityDraft(
     serverId = null,
     code = DurableId(),
     avatar = Avatar(Sprite.empty(AvatarWidth, AvatarHeight)),
-    banner = Banner(Sprite.empty(BannerWidth, BannerHeight)),
+    banner = blankBanner(),
     owned = true,
     id = Identifiable.nextId(),
 )

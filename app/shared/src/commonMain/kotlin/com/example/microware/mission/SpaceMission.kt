@@ -51,16 +51,18 @@ private val Stars = Obj(
  */
 private val Ship = Obj(
     offset = Offset(20f, 204f),
-    sprite = sketch(width = 88, height = 48) { x, y ->
-        val fromEnd = 44f - abs(x)
-        when {
-            hypot(maxOf(24f - fromEnd, 0f), y) > 24f -> Palette.Clear
-            hypot(abs(x).mod(20f) - 10f, y) < 6f -> Palette.Cyan
-            abs(y) > 18f -> Palette.Red
-            else -> Palette.LightGray
-        }
-    },
+    sprite = sketch(width = 88, height = 48, ::paintShip),
 )
+
+private fun paintShip(x: Float, y: Float): Palette {
+    val fromEnd = 44f - abs(x)
+    return when {
+        hypot(maxOf(24f - fromEnd, 0f), y) > 24f -> Palette.Clear
+        hypot(abs(x).mod(20f) - 10f, y) < 6f -> Palette.Cyan
+        abs(y) > 18f -> Palette.Red
+        else -> Palette.LightGray
+    }
+}
 
 private val TagShip = TagPlan(Ship, LogicTag(26))
 
@@ -137,6 +139,19 @@ private val Crash = RulePlan(
     actions = RunAway,
 )
 
+/** The arrows are on the ship, since the finger has to dodge without leaving it. */
+private val HoldAndDodge = missionBanner(
+    backdrop { _, _ -> Palette.Purple },
+    sketch(width = 88, height = 30) { x, y ->
+        if (abs(x) < 22f && abs(y) < 10f) Palette.LightGray else paintShip(x, y * 1.6f)
+    }.at(64, 16),
+    arrowLeft(Palette.Navy).at(45, 16),
+    arrowRight(Palette.Navy).at(83, 16),
+    *pressAt(64, 14, radius = 9f),
+    Asteroid.sketch.at(10, 10),
+    Asteroid.sketch.at(118, 22),
+)
+
 /**
  * Holding a finger on a ship flies it past asteroids, which the finger has to dodge without letting
  * go, to pick up an astronaut. This teaches sharing tags: one rule moves everything there is, and one more makes every
@@ -147,6 +162,7 @@ private val Crash = RulePlan(
  */
 val SpaceMission = Mission(
     id = "space",
+    banner = HoldAndDodge,
     start = Game(
         world = World(persistentListOf(Space, Stars, Ship)),
         logics = persistentListOf(Scatter, Rescue),

@@ -48,7 +48,6 @@ class PlayerPointerInputTest {
         composeRule.setContent {
             player.PlayGame(
                 modifier = Modifier.testTag("pointer-game"),
-                applyInsets = false,
             )
         }
 

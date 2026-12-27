@@ -1,9 +1,6 @@
 package com.example.microware.community
 
-import com.example.microware.core.BannerHeight
-import com.example.microware.core.BannerWidth
 import com.example.microware.core.Model
-import com.example.microware.game.sprite.Sprite
 import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.util.Id
 import com.example.microware.util.Identifiable
@@ -32,6 +29,6 @@ internal fun Model.ExperienceMetadata.toDraft(communityId: Long) = ExperienceDra
 internal fun newExperienceDraft(communityId: Long) = ExperienceDraft(
     serverId = null,
     communityId = communityId,
-    banner = Banner(Sprite.empty(BannerWidth, BannerHeight)),
+    banner = blankBanner(),
     id = Identifiable.nextId(),
 )

@@ -1,10 +1,13 @@
 package com.example.microware.games.store
 
 import androidx.compose.ui.geometry.Offset
+import com.example.microware.community.Banner
+import com.example.microware.community.blankBanner
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.GameLibrary
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
@@ -50,6 +53,8 @@ internal data class StoredGame(
     val world: GameStoredWorld,
     val logics: List<GameStoredLogic> = persistentListOf(),
     val library: GameStoredLibrary = GameStoredLibrary(),
+    val settings: GameSettings = GameSettings(),
+    val banner: StoredSprite? = null,
 )
 
 @Serializable
@@ -106,6 +111,8 @@ internal fun Game.toStoredGame(): StoredGame = StoredGame(
     world = world.toStoredWorld(),
     logics = logics.map(Logic::toStoredLogic),
     library = library.toStoredLibrary(),
+    settings = settings,
+    banner = banner.takeUnless { it.isBlank }?.let { SpriteCodec.encode(it.sprite) },
 )
 
 internal fun StoredGame.toGame(): Game = Game(
@@ -113,6 +120,8 @@ internal fun StoredGame.toGame(): Game = Game(
     world = world.toWorld(),
     logics = logics.map(GameStoredLogic::toLogic).toPersistentList(),
     library = library.toLibrary(),
+    settings = settings,
+    banner = banner?.let { Banner(SpriteCodec.decode(it)) } ?: blankBanner(),
 )
 
 private fun GameLibrary.toStoredLibrary(): GameStoredLibrary = GameStoredLibrary(

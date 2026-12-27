@@ -11,3 +11,8 @@ internal fun sketch(
 ): Sprite = Sprite.pattern(width, height) { index ->
     paint(index % width - (width - 1) / 2f, index / width - (height - 1) / 2f)
 }
+
+/** What pointed up now points right. */
+internal fun Sprite.turnedRight(): Sprite = Sprite.pattern(height, width) { index ->
+    this[height - 1 - index % height, index / height]
+}

@@ -1,5 +1,6 @@
 package com.example.microware.mission
 
+import com.example.microware.community.Banner
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.World
 import com.example.microware.guide.Landmark
@@ -24,17 +25,19 @@ internal sealed interface MissionPart {
 
 /**
  * A lesson in finishing a game by adding [parts] to its [start], in order. Each step is worked out
- * from how far the game has come, so undone work is simply asked for again. [id] is what completion
- * is saved under.
+ * from how far the game has come, so undone work is simply asked for again. The [banner] introduces
+ * the game. [id] is what completion is saved under.
  *
  * To make a new mission, describe its parts like the ones in [Missions] and add it there.
  */
 class Mission internal constructor(
     val id: String,
-    val start: Game,
+    banner: Banner,
+    start: Game,
     internal val parts: List<MissionPart>,
 ) {
-    val example: Game = parts.fold(start) { game, part -> part.addTo(game) }
+    val start: Game = start.copy(banner = banner)
+    val example: Game = parts.fold(this.start) { game, part -> part.addTo(game) }
 
     fun nextStep(game: Game): Step {
         val made = game.without(start)

@@ -1,6 +1,7 @@
 package com.example.microware.core
 
 import com.example.microware.game.model.Action
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Trigger
 import kotlinx.serialization.Serializable
 
@@ -48,8 +49,12 @@ object Model {
         val world: World,
         val logics: List<Logic>,
         val library: Library = Library(),
+        val settings: GameSettings = GameSettings(),
+        /** Introduces the game, once its maker has drawn one. */
+        val banner: Sprite? = null,
     ) {
         init {
+            banner?.let { validateBanner(it.width, it.height) }
             require(logics.size < 100)
         }
     }

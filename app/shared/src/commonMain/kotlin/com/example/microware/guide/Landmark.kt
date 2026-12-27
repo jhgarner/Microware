@@ -19,7 +19,7 @@ sealed interface Landmark {
     /** The way out, which a guide never blocks. */
     data object Exit : Landmark
 
-    /** The tab of a page other than the one showing, or of a game that is over and can be played again. */
+    /** The tab of a page other than the one showing. */
     data class EditorTab(val page: GameEditorPage) : Landmark
     data object OpenEditor : Landmark
     data object CloseEditor : Landmark

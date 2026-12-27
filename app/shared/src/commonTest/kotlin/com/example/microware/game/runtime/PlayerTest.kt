@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
+import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Parameter
@@ -20,7 +22,7 @@ class PlayerTest {
     fun startWinOnlyCompletesAsWonAtTheDeadline() {
         val player = Player(listOf(Logic(Trigger.Start, listOf(Action.Win))))
 
-        player.step(Player.GameDurationMillis - 1)
+        player.step(player.durationMillis - 1)
         assertNull(player.result)
 
         player.step(1)
@@ -32,7 +34,30 @@ class PlayerTest {
     fun unresolvedGameLosesAtTheDeadline() {
         val player = Player(emptyList())
 
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
+
+        assertEquals(GameResult.Lost, player.result)
+    }
+
+    @Test
+    fun settingsDecideWhenAndHowAnUnresolvedGameEnds() {
+        val player = Player(emptyList(), settings = GameSettings(deciseconds = 50, timeoutResult = GameResult.Won))
+
+        player.step(4_999)
+        assertNull(player.result)
+
+        player.step(1)
+        assertEquals(GameResult.Won, player.result)
+    }
+
+    @Test
+    fun runningOutOfTimeCannotOverrideAnEarlierLose() {
+        val player = Player(
+            logics = listOf(Logic(Trigger.Start, listOf(Action.Lose))),
+            settings = GameSettings(timeoutResult = GameResult.Won),
+        )
+
+        player.step(player.durationMillis)
 
         assertEquals(GameResult.Lost, player.result)
     }
@@ -50,7 +75,7 @@ class PlayerTest {
 
         player.press(Offset(0.5f, 0.5f))
         player.release()
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         assertEquals(GameResult.Won, player.result)
     }
@@ -68,7 +93,7 @@ class PlayerTest {
 
         player.press(Offset(0.5f, 0.5f))
         player.release()
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         assertEquals(WinState.Lost, player.winState)
     }
@@ -88,7 +113,7 @@ class PlayerTest {
             positions = mapOf(tag to Offset.Zero),
         )
         player.press(Offset(0.5f, 0.5f))
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         player.release()
 
@@ -122,7 +147,7 @@ class PlayerTest {
             logics = listOf(Logic(Trigger.Press(TagFilter(tag)), listOf(Action.Win))),
             positions = mapOf(tag to Offset.Zero),
         )
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         player.press(Offset(0.5f, 0.5f))
 
@@ -202,7 +227,7 @@ class PlayerTest {
             ),
         )
 
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         assertEquals(GameResult.Won, player.result)
     }
@@ -247,7 +272,7 @@ class PlayerTest {
             ),
             objects = listOf(tagged),
         )
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         assertEquals(Offset.Zero, tagged.velocity)
         assertEquals(Offset.Zero, tagged.offset)
@@ -266,7 +291,7 @@ class PlayerTest {
         )
 
         player.press(Offset(0.5f, 0.5f))
-        player.step(Player.GameDurationMillis)
+        player.step(player.durationMillis)
 
         assertEquals(WinState.Playing, player.winState)
     }

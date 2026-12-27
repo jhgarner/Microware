@@ -1,5 +1,7 @@
 package com.example.microware.game.model
 
+import com.example.microware.community.Banner
+import com.example.microware.community.blankBanner
 import com.example.microware.core.Model
 import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.util.Id
@@ -15,6 +17,8 @@ data class Game(
     val world: World,
     val logics: PersistentList<Logic>,
     val library: GameLibrary = GameLibrary(),
+    val settings: GameSettings = GameSettings(),
+    val banner: Banner = blankBanner(),
     val dbId: Long? = null,
     @Transient
     override val id: Id = nextId(),
@@ -32,6 +36,8 @@ data class Game(
             objects = library.objects.map { it.toModel() },
             logics = library.logics.map { it.toModel() },
         ),
+        settings = settings,
+        banner = banner.takeUnless { it.isBlank }?.sprite?.toModel(),
     )
 }
 
@@ -42,6 +48,8 @@ fun Model.Game.fromModel(): Game = Game(
         objects = library.objects.map { it.toUi() }.toPersistentList(),
         logics = library.logics.map { it.toUi() }.toPersistentList(),
     ),
+    settings = settings,
+    banner = banner?.let { Banner(it.load()) } ?: blankBanner(),
     dbId = id,
 )
 

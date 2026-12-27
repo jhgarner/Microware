@@ -1,6 +1,7 @@
 package com.example.microware.game.events
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.GameLibrary
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.Obj
 import com.example.microware.game.model.World
@@ -47,6 +48,12 @@ fun interface LibraryEvent : GameEvents {
     fun modifyLibrary(library: GameLibrary): GameLibrary
 
     override fun modifyGame(game: Game): Game = game.copy(library = modifyLibrary(game.library))
+}
+
+fun interface SettingsEvent : GameEvents {
+    fun modifySettings(settings: GameSettings): GameSettings
+
+    override fun modifyGame(game: Game): Game = game.copy(settings = modifySettings(game.settings))
 }
 
 fun interface LogicEvent {

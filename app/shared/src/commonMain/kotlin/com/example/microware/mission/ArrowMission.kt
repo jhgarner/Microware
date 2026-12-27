@@ -83,12 +83,34 @@ private val HitTarget = RulePlan(
     actions = listOf(Action.Win),
 )
 
+/** Aims to the right, as a banner has no room to shoot up. */
+private val ShootTarget = missionBanner(
+    backdrop { x, y ->
+        when {
+            y > 12f -> Palette.Forest
+            hypot(x - 16f, (y + 11f) * 2f) < 8f || hypot(x - 24f, (y + 10f) * 2f) < 7f -> Palette.OffWhite
+            else -> Palette.Cyan
+        }
+    },
+    sketch(width = 28, height = 30) { x, y ->
+        when {
+            hypot((x + 12f) / 25f, y / 15f) in .85f..1f && x > -12f -> Palette.Rust
+            x in -13f..-11f && abs(y) < 14f -> Palette.OffWhite
+            else -> Palette.Clear
+        }
+    }.at(28, 16),
+    *pressAt(26, 14, radius = 7f),
+    Arrow.sketch.turnedRight().at(68, 18),
+    Target.sketch.at(106, 18),
+)
+
 /**
  * Tapping a bow shoots an arrow at a passing target, which teaches moving in a direction, acting
  * as soon as the game starts, and winning when objects touch.
  */
 val ArrowMission = Mission(
     id = "arrow",
+    banner = ShootTarget,
     start = Game(world = World(persistentListOf(Meadow, Bow)), logics = persistentListOf()),
     parts = listOf(TagBow, Arrow, Target, DriftAcross, Shoot, HitTarget),
 )

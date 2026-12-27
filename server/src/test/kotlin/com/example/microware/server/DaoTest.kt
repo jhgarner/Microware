@@ -5,6 +5,8 @@ import com.example.microware.core.Model.SaveExperienceMetadata
 import com.example.microware.core.Model.Sprite
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
+import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Parameter
 import com.example.microware.game.model.TagFilter
@@ -17,6 +19,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -486,6 +489,87 @@ class DaoTest {
     }
 
     @Test
+    fun gamesKeepTheirLatestSettings() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val user = caller()
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
+                user,
+                SaveExperienceMetadata(null, communityId, banner()),
+            ).value
+            fun publish(id: Long?, settings: GameSettings) = GameDao.publishGame(
+                user,
+                experienceId,
+                Model.Game(id, Model.World(emptyList()), emptyList(), settings = settings),
+            ).value
+            fun storedSettings() = GameDao.experienceGames(user, experienceId).map { it.settings }
+            val first = GameSettings(deciseconds = 45, timeoutResult = GameResult.Won)
+            val second = GameSettings(deciseconds = 10)
+
+            val gameId = publish(id = null, first)
+            publish(id = null, second)
+            assertEquals(listOf(first, second), storedSettings())
+
+            publish(gameId, second)
+            assertEquals(listOf(second, second), storedSettings())
+        }
+    }
+
+    @Test
+    fun gamesKeepOnlyTheirLatestBanner() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables)
+            val user = caller()
+            val communityId = CommunityDao.createCommunity(user).value
+            val experienceId = ExperienceDao.saveExperienceMetadata(
+                user,
+                SaveExperienceMetadata(null, communityId, banner()),
+            ).value
+            fun publish(id: Long?, banner: Sprite?) = GameDao.publishGame(
+                user,
+                experienceId,
+                Model.Game(id, Model.World(emptyList()), emptyList(), banner = banner),
+            ).value
+            fun storedBanner() = GameDao.experienceGames(user, experienceId).single().banner?.pixels?.toList()
+            val first = Sprite(128, 32, ByteArray(2560) { 1 })
+            val second = Sprite(128, 32, ByteArray(2560) { 4 })
+
+            val gameId = publish(id = null, first)
+            assertEquals(first.pixels.toList(), storedBanner())
+
+            publish(gameId, second)
+            assertEquals(second.pixels.toList(), storedBanner())
+            assertFalse(first.isStored())
+
+            publish(gameId, banner = null)
+            assertEquals(null, storedBanner())
+            assertFalse(second.isStored())
+        }
+    }
+
+    @Test
+    fun gamesFromBeforeSettingsAreLostAfterThreeSeconds() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(*gameTables.filterNot { it == Tables.Game }.toTypedArray(), LegacyGame)
+            caller().let(Users::requester)
+            val gameId = LegacyGame.insertAndGetId {
+                it[owner] = Tables.User.select(Tables.User.id).first()[Tables.User.id].value
+            }
+
+            migrateAddedColumns()
+            migrateAddedColumns()
+
+            val migrated = GameDao.loadGames(listOf(EntityID(gameId.value, Tables.Game))).values.single()
+            assertEquals(GameSettings(deciseconds = 30, timeoutResult = GameResult.Lost), migrated.settings)
+            assertEquals(null, migrated.banner)
+        }
+    }
+
+    @Test
     fun gamesKeepTheirEmptyFilters() {
         connectToDatabase()
         transaction {
@@ -858,6 +942,10 @@ class DaoTest {
         val banner = long("banner")
         val community = long("community")
         val index = integer("index")
+    }
+
+    private object LegacyGame : LongIdTable("Game") {
+        val owner = long("owner")
     }
 
     private object LegacyObj : LongIdTable("Obj") {

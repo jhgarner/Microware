@@ -1,5 +1,7 @@
 package com.example.microware.server
 
+import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Parameter
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ReferenceOption
@@ -63,6 +65,10 @@ object Tables {
 
     object Game : LongIdTable() {
         val owner = cascadeReference("owner", User).index()
+        val deciseconds = integer("deciseconds").default(GameSettings().deciseconds)
+        val timeoutResult = enumerationByName<GameResult>("timeoutResult", length = 32)
+            .default(GameSettings().timeoutResult)
+        val banner = spriteReference("banner").nullable()
     }
 
     object ExperienceGameJoin : Table() {
@@ -117,7 +123,7 @@ object Tables {
 
     /** Every column that uses a sprite, which keeps that sprite from being released. */
     val spriteReferences
-        get() = listOf(Community.banner, Community.avatar, Experience.banner, Obj.sprite)
+        get() = listOf(Community.banner, Community.avatar, Experience.banner, Game.banner, Obj.sprite)
 
     private fun Table.tagSet(name: String): Column<List<Int>> =
         array<Int>(name).default(emptyList())

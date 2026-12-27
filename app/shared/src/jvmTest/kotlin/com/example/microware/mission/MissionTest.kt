@@ -140,7 +140,9 @@ class MissionTest(private val screen: Screen) {
         composeRule.mainClock.advanceTimeBy(1_200)
         capture("example")
         composeRule.onRoot().performTouchInput { click(screen.playedBall) }
-        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.mainClock.advanceTimeBy(3_200)
+        capture("example_result")
+        composeRule.mainClock.advanceTimeBy(1_800)
         composeRule.onNodeWithContentDescription("Build this game").assertExists()
         composeRule.mainClock.autoAdvance = true
         shot("example_won")
@@ -211,14 +213,16 @@ class MissionTest(private val screen: Screen) {
 
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription("Play game").performClick()
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.mainClock.advanceTimeBy(400)
+        shot("intro")
+        composeRule.mainClock.advanceTimeBy(800)
         shot("playing")
-        composeRule.mainClock.advanceTimeBy(4_000)
+        composeRule.mainClock.advanceTimeBy(2_700)
         shot("lost")
         assertEquals(0, completions)
 
-        composeRule.onNodeWithContentDescription("Play game").performClick()
-        composeRule.mainClock.advanceTimeBy(500)
+        // The game starts over by itself.
+        composeRule.mainClock.advanceTimeBy(1_500)
         composeRule.onRoot().performTouchInput { click(screen.playedBall) }
         composeRule.mainClock.advanceTimeBy(1_500)
         shot("sliding")

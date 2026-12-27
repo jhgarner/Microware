@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
+import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Parameter
@@ -18,10 +20,12 @@ import kotlin.random.Random
 class Player(
     logics: List<Logic>,
     val objects: List<ObjectState> = emptyList(),
+    private val settings: GameSettings = GameSettings(),
     var timeMs: Long = 0L,
     var winState: WinState = WinState.Playing,
     private val random: Random = Random.Default,
 ) {
+    val durationMillis: Long = settings.deciseconds * 100L
     private val logics = logics.mapNotNull { it.playable() }
     private val taggedObjects = objects.filter { it.tags.isNotEmpty() }
     private var pointerLocation: Offset? = null
@@ -38,6 +42,7 @@ class Player(
                 tags = obj.tags,
             )
         },
+        settings = game.settings,
         random = random,
     )
 
@@ -45,19 +50,21 @@ class Player(
         logics.filter { it.trigger is Trigger.Start }.forEach { runActions(it, emptyMap()) }
     }
 
-    val result: GameResult?
-        get() = if (timeMs < GameDurationMillis) {
-            null
-        } else if (winState == WinState.Won) {
-            GameResult.Won
-        } else {
-            GameResult.Lost
+    /** The result the game is heading for, which counts once time runs out. */
+    val ending: GameResult
+        get() = when (winState) {
+            WinState.Won -> GameResult.Won
+            WinState.Playing -> settings.timeoutResult
+            WinState.Lost -> GameResult.Lost
         }
 
-    fun step(delta: Long) {
-        if (delta <= 0L || timeMs >= GameDurationMillis) return
+    val result: GameResult?
+        get() = ending.takeIf { timeMs >= durationMillis }
 
-        val elapsed = delta.coerceAtMost(GameDurationMillis - timeMs)
+    fun step(delta: Long) {
+        if (delta <= 0L || timeMs >= durationMillis) return
+
+        val elapsed = delta.coerceAtMost(durationMillis - timeMs)
         var remaining = elapsed
         while (remaining > 0L) {
             val substep = remaining.coerceAtMost(MaxSimulationStepMillis)
@@ -81,7 +88,7 @@ class Player(
     fun release() = movePointer(null)
 
     fun movePointer(location: Offset?) {
-        if (timeMs >= GameDurationMillis) return
+        if (timeMs >= durationMillis) return
         pointerLocation = location
         resolvePointerContacts()
     }
@@ -247,7 +254,6 @@ class Player(
     }
 
     companion object {
-        internal const val GameDurationMillis = 3_000L
         private const val MaxSimulationStepMillis = 4L
     }
 }

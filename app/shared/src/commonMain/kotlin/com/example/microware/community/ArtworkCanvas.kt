@@ -36,18 +36,28 @@ internal fun ArtworkCanvas(
     if (editing == null) {
         Canvas(modifier.fillMaxSize().padding(12.dp)) { drawFitted(sprite) }
     } else {
-        EditableCanvas(
-            sprite = sprite,
-            commit = editing.edit,
-            resize = { _, offset -> offset },
-            modifier = modifier,
-            editorKey = editorKey,
-            tools = listOf(SpriteEditorTool.Pen, SpriteEditorTool.Bucket, SpriteEditorTool.Select),
-            positionEditor = {},
-            trailingControls = { SaveButton(editing.save) },
-        )
+        ArtworkEditor(sprite, editorKey, editing.edit, modifier) { SaveButton(editing.save) }
     }
 }
+
+/** Draws on artwork that always keeps its size. */
+@Composable
+internal fun ArtworkEditor(
+    sprite: Sprite,
+    editorKey: Id,
+    onEdit: (Sprite) -> Unit,
+    modifier: Modifier = Modifier,
+    trailingControls: @Composable () -> Unit = {},
+) = EditableCanvas(
+    sprite = sprite,
+    commit = onEdit,
+    resize = { _, offset -> offset },
+    modifier = modifier,
+    editorKey = editorKey,
+    tools = listOf(SpriteEditorTool.Pen, SpriteEditorTool.Bucket, SpriteEditorTool.Select),
+    positionEditor = {},
+    trailingControls = trailingControls,
+)
 
 @Composable
 internal fun SaveButton(save: suspend () -> Unit) {

@@ -24,7 +24,7 @@ import com.example.microware.Palette
 import com.example.microware.editor.GameEditorPage
 import com.example.microware.editor.sprite.SpriteEditorTool
 import com.example.microware.game.model.Game
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.runtime.Player
 import com.example.microware.game.sprite.Sprite
 import com.example.microware.guide.Cue
@@ -47,13 +47,25 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** Checks that doing nothing but what the guide says finishes each mission with a game that can be won. */
+class EveryMissionPortraitTest(missionId: String) : EveryMissionTest(
+    Case(missionId, DpSize(360.dp, 760.dp), WindowInsets(0.dp, 24.dp, 0.dp, 48.dp)),
+)
+
+class EveryMissionLandscapeTest(missionId: String) : EveryMissionTest(
+    Case(missionId, DpSize(800.dp, 360.dp), WindowInsets(48.dp, 24.dp, 48.dp, 0.dp)),
+)
+
+/**
+ * Checks that doing nothing but what the guide says finishes each mission with a game that can be won.
+ * Each screen shape has a class of its own because Gradle only runs separate classes in parallel.
+ */
 @RunWith(Parameterized::class)
-class EveryMissionTest(private val case: Case) {
+abstract class EveryMissionTest(private val case: Case) {
     @get:Rule
     val composeRule = createComposeRule()
 
-    class Case(val mission: Mission, val size: DpSize, val insets: WindowInsets) {
+    class Case(missionId: String, val size: DpSize, val insets: WindowInsets) {
+        val mission = Missions.single { it.id == missionId }
         val side = ToolbarSide.of(size.width, size.height)
         override fun toString() = "${mission.id} $side"
     }
@@ -61,12 +73,7 @@ class EveryMissionTest(private val case: Case) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = Missions.flatMap { mission ->
-            listOf(
-                Case(mission, DpSize(360.dp, 760.dp), WindowInsets(0.dp, 24.dp, 0.dp, 48.dp)),
-                Case(mission, DpSize(800.dp, 360.dp), WindowInsets(48.dp, 24.dp, 48.dp, 0.dp)),
-            )
-        }
+        fun missionIds() = Missions.map { it.id }
     }
 
     private val build = MissionBuild(case.mission)

@@ -1,6 +1,6 @@
 package com.example.microware.mission
 
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.runtime.Player
 import kotlin.random.Random
 import kotlin.test.assertEquals

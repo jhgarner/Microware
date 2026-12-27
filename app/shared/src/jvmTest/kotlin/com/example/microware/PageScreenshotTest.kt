@@ -128,6 +128,18 @@ class PageScreenshotTest(private val screen: Screen) {
         composeRule.runOnIdle { session.pause() }
         composeRule.mainClock.advanceTimeBy(100)
         shot("play_paused")
+        composeRule.runOnIdle { session.resume() }
+        composeRule.mainClock.advanceTimeBy(3_300)
+        shot("play_won")
+    }
+
+    @Test
+    fun gameBanner() {
+        val session = PlaySession(listOf(game.copy(banner = banner)))
+        composeRule.mainClock.autoAdvance = false
+        show { PlayScreen(session, onExit = {}, onReplay = {}, onSaveGame = {}) }
+        composeRule.mainClock.advanceTimeBy(300)
+        shot("play_banner")
     }
 
     @Test

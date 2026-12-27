@@ -18,26 +18,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.example.microware.game.model.Game
-import com.example.microware.game.runtime.GameResult
+import com.example.microware.game.model.GameResult
 import com.example.microware.game.runtime.PlayGame
 import com.example.microware.game.runtime.Player
+import com.example.microware.game.runtime.drawResult
+import com.example.microware.game.runtime.gameFrame
 import com.example.microware.platform.SystemBackHandler
+import com.example.microware.play.GameIntro
 import com.example.microware.play.drawReplayIcon
 import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCreateIcon
-import com.example.microware.ui.icons.drawLoseIcon
-import com.example.microware.ui.icons.drawTapIcon
 import com.example.microware.ui.layout.WithHeader
 import com.example.microware.ui.layout.insets
 
 private sealed interface ExamplePhase {
     data object Ready : ExamplePhase
-    class Playing(val player: Player) : ExamplePhase
-    class Finished(val result: GameResult) : ExamplePhase
+
+    /** A phase that shows the game of a [player]. */
+    sealed interface InGame : ExamplePhase {
+        val player: Player
+    }
+
+    class Playing(override val player: Player) : InGame
+    class Finished(override val player: Player, val result: GameResult) : InGame
     data object Won : ExamplePhase
 }
 
@@ -55,16 +61,20 @@ internal fun MissionExample(game: Game, onBuild: () -> Unit, onExit: () -> Unit)
             when (val current = phase) {
                 ExamplePhase.Ready -> Beat(
                     onFinished = { phase = ExamplePhase.Playing(Player(game)) },
-                ) { drawTapIcon(it) }
+                ) { progress -> GameIntro(game.banner, progress) }
 
-                is ExamplePhase.Playing -> current.player.PlayGame(
-                    applyInsets = false,
-                    onFinished = { phase = ExamplePhase.Finished(it) },
-                )
-
-                is ExamplePhase.Finished -> when (current.result) {
-                    GameResult.Won -> Beat(onFinished = { phase = ExamplePhase.Won }) { drawBigWin(it) }
-                    GameResult.Lost -> Beat(onFinished = { phase = ExamplePhase.Ready }) { drawLoseIcon() }
+                is ExamplePhase.InGame -> {
+                    current.player.PlayGame(
+                        active = current is ExamplePhase.Playing,
+                        onFinished = { phase = ExamplePhase.Finished(current.player, it) },
+                    )
+                    if (current is ExamplePhase.Finished) {
+                        Beat(onFinished = { phase = current.result.nextPhase }) { progress ->
+                            Canvas(Modifier.fillMaxSize()) {
+                                drawResult(current.result, gameFrame(size), progress())
+                            }
+                        }
+                    }
                 }
 
                 ExamplePhase.Won -> AfterExample(onReplay = { phase = ExamplePhase.Ready }, onBuild = onBuild)
@@ -73,15 +83,21 @@ internal fun MissionExample(game: Game, onBuild: () -> Unit, onExit: () -> Unit)
     }
 }
 
-/** Shows some artwork for a moment. Stray taps from the game before it land here harmlessly. */
+private val GameResult.nextPhase: ExamplePhase
+    get() = when (this) {
+        GameResult.Won -> ExamplePhase.Won
+        GameResult.Lost -> ExamplePhase.Ready
+    }
+
+/** Shows some [content] for a moment. Stray taps from the game before it land here harmlessly. */
 @Composable
-private fun Beat(onFinished: () -> Unit, draw: DrawScope.(Float) -> Unit) {
+private fun Beat(onFinished: () -> Unit, content: @Composable (progress: () -> Float) -> Unit) {
     val time = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         time.animateTo(1f, tween(durationMillis = 900, easing = LinearEasing))
         onFinished()
     }
-    Canvas(Modifier.size(160.dp)) { draw(time.value) }
+    content(time::value)
 }
 
 @Composable

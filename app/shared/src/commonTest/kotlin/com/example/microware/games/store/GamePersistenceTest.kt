@@ -1,9 +1,13 @@
 package com.example.microware.games.store
 
+import com.example.microware.community.blankBanner
+import com.example.microware.community.defaultBanner
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.GameLibrary
+import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.GameSettings
 import com.example.microware.game.model.Logic
 import com.example.microware.game.model.LogicTag
 import com.example.microware.game.model.Obj
@@ -55,6 +59,29 @@ class GamePersistenceTest {
             listOf(Trigger.Release(TagFilter(LogicTag(7))), Trigger.Press(TagFilter(LogicTag(8)))),
             stored.toGame().logics.map { it.trigger },
         )
+    }
+
+    @Test
+    fun gamesKeepTheirSettings() {
+        val settings = GameSettings(deciseconds = 45, timeoutResult = GameResult.Won)
+
+        assertEquals(settings, savedAndLoaded(Game(World(), persistentListOf(), settings = settings)).settings)
+    }
+
+    @Test
+    fun gamesKeepTheirBanner() {
+        for (banner in listOf(defaultBanner(), blankBanner())) {
+            assertEquals(banner, savedAndLoaded(Game(World(), persistentListOf(), banner = banner)).banner)
+        }
+    }
+
+    @Test
+    fun gamesSavedBeforeSettingsAreLostAfterThreeSeconds() {
+        val saved = """{"games":[{"dbId":null,"world":{}}]}"""
+
+        val settings = gamesStore(saved).load().single().settings
+
+        assertEquals(GameSettings(deciseconds = 30, timeoutResult = GameResult.Lost), settings)
     }
 
     @Test
