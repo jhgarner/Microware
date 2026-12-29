@@ -22,13 +22,15 @@ internal fun DrawScope.drawSeparationIcon(t: Float) {
     drawCircle(
         Palette.Cyan.color,
         size.minDimension * .2f,
-        Offset(size.width * (.5f - distance), size.height * .5f),
+        Offset(size.width * (.5f - distance), size.height * .36f),
     )
     drawCircle(
         Palette.Red.color,
         size.minDimension * .2f,
-        Offset(size.width * (.5f + distance), size.height * .5f),
+        Offset(size.width * (.5f + distance), size.height * .36f),
     )
+    drawArrow(start = Offset(.42f, .8f), end = Offset(.08f, .8f))
+    drawArrow(start = Offset(.58f, .8f), end = Offset(.92f, .8f))
 }
 
 @Preview

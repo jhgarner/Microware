@@ -44,10 +44,10 @@ import com.example.microware.guide.landmark
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCollisionIcon
 import com.example.microware.ui.icons.drawDownArrowIcon
-import com.example.microware.ui.icons.drawDownIcon
+import com.example.microware.ui.icons.drawPressIcon
+import com.example.microware.ui.icons.drawReleaseIcon
 import com.example.microware.ui.icons.drawSeparationIcon
 import com.example.microware.ui.icons.drawStartIcon
-import com.example.microware.ui.icons.drawTapIcon
 import com.example.microware.ui.layout.insets
 
 private val CompactButtonSize = 48.dp
@@ -157,8 +157,8 @@ private class TriggerChoice(
 
 private val TriggerChoices = listOf(
     TriggerChoice("Game start trigger", Trigger.Start) { drawStartIcon(it) },
-    TriggerChoice("Press trigger", Trigger.Press(TagFilter.Empty)) { drawDownIcon(it) },
-    TriggerChoice("Release trigger", Trigger.Release(TagFilter.Empty)) { drawTapIcon(it) },
+    TriggerChoice("Press trigger", Trigger.Press(TagFilter.Empty)) { drawPressIcon(it) },
+    TriggerChoice("Release trigger", Trigger.Release(TagFilter.Empty)) { drawReleaseIcon(it) },
     TriggerChoice("Collision trigger", Trigger.Collision(TagFilter.Empty, TagFilter.Empty)) { drawCollisionIcon(it) },
     TriggerChoice("Separation trigger", Trigger.Separation(TagFilter.Empty, TagFilter.Empty)) {
         drawSeparationIcon(it)

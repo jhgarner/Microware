@@ -10,8 +10,8 @@ import com.example.microware.game.model.Trigger
 
 internal fun DrawScope.drawTrigger(trigger: Trigger) = when (trigger) {
     Trigger.Start -> drawStartIcon()
-    is Trigger.Press -> drawDownIcon()
-    is Trigger.Release -> drawTapIcon()
+    is Trigger.Press -> drawPressIcon()
+    is Trigger.Release -> drawReleaseIcon()
     is Trigger.Collision -> drawCollisionIcon()
     is Trigger.Separation -> drawSeparationIcon()
 }

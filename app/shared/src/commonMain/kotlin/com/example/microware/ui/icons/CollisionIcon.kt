@@ -19,14 +19,16 @@ internal fun DrawScope.drawCollisionIcon(t: Float) {
     }
     drawCircle(
         Palette.Cyan.color,
-        size.minDimension * .25f,
-        Offset(size.width * (.36f - separation), size.height * .5f),
+        size.minDimension * .22f,
+        Offset(size.width * (.29f - separation), size.height * .36f),
     )
     drawCircle(
         Palette.Red.color,
-        size.minDimension * .25f,
-        Offset(size.width * (.64f + separation), size.height * .5f),
+        size.minDimension * .22f,
+        Offset(size.width * (.71f + separation), size.height * .36f),
     )
+    drawArrow(start = Offset(.08f, .8f), end = Offset(.42f, .8f))
+    drawArrow(start = Offset(.92f, .8f), end = Offset(.58f, .8f))
 }
 
 @Preview
