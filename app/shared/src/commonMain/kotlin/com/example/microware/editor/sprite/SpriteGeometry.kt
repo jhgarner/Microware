@@ -24,6 +24,9 @@ internal data class SpriteGeometry(
         y = origin.y + row * cellSize,
     )
 
+    /** Where a [place] measured in cells is on the screen. */
+    fun position(place: Offset) = origin + place * cellSize
+
     fun cellAt(position: Offset) = Cell(
         row = floor((position.y - origin.y) / cellSize).toInt(),
         col = floor((position.x - origin.x) / cellSize).toInt(),

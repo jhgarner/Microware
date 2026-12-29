@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
+import com.example.microware.editor.sprite.goal.DrawingGoal
+import com.example.microware.editor.sprite.goal.DrawingMove
+import com.example.microware.editor.sprite.goal.DrawingMoveLandmarks
+import com.example.microware.editor.sprite.goal.MistakesCanvas
+import com.example.microware.editor.sprite.goal.rememberDrawingAdvice
 import com.example.microware.editor.sprite.selection.FloatingSelection
 import com.example.microware.editor.sprite.selection.SelectionCanvas
 import com.example.microware.editor.sprite.selection.SelectionOptions
@@ -91,7 +96,7 @@ private fun cellsBetween(start: Cell, end: Cell): List<Cell> {
 /**
  * Edits [sprite] with the chosen [tools]. [resize] is asked to put a resized sprite at a new offset,
  * and answers with the offset it ended up at. An [onionSkin] shows faintly behind the sprite, to
- * draw against.
+ * draw against. A guide can lead to a [DrawingGoal], which then shows instead.
  */
 @Composable
 fun EditableCanvas(
@@ -121,6 +126,18 @@ fun EditableCanvas(
         draft.synchronize(sprite)
         if (selectionState.value?.composite() != sprite) selectionState.value = null
     }
+    val advice by rememberDrawingAdvice(
+        sprite = sprite,
+        history = history,
+        tool = { selectedTool },
+        color = { selectedColor },
+        selectionState = selectionState,
+        boundsState = boundsState,
+        panState = panState,
+        zoomState = zoomState,
+        viewportSizeState = viewportSizeState,
+    )
+    val move = advice?.move
     val recordAndCommit = { edited: Sprite ->
         if (history.record(edited)) commit(edited)
     }
@@ -165,6 +182,8 @@ fun EditableCanvas(
                     brush = brush,
                     sprite = sprite,
                     onionSkin = onionSkin,
+                    target = advice?.target,
+                    move = move,
                     draft = draft,
                     boundsState = boundsState,
                     panState = panState,
@@ -190,6 +209,7 @@ fun EditableCanvas(
                         SpriteEditorTool.Pen -> screenEdges.copy(start = 0.dp)
                         else -> screenEdges
                     },
+                    suggestedColor = (move as? DrawingMove.PickColor)?.color,
                 )
             }
 
@@ -200,6 +220,7 @@ fun EditableCanvas(
                     selectionState.value = changed
                     recordAndCommit(changed.composite())
                 },
+                suggestedMove = move,
             )
 
             SpriteEditorTool.Resize -> ResizeOptions(
@@ -215,6 +236,7 @@ fun EditableCanvas(
                     )
                     history.record(resized, SpriteResizeChange(bounds, shift))
                 },
+                confirmModifier = Modifier.landmark(Landmark.DrawingMove.takeIf { move == DrawingMove.ConfirmSize }),
             )
 
             SpriteEditorTool.Position -> Unit
@@ -226,6 +248,7 @@ fun EditableCanvas(
                 selectionState.value = null
             },
             tools = tools,
+            suggestedTool = (move as? DrawingMove.UseTool)?.tool,
         )
         AlongToolbar(Modifier.fillBreadth()) {
             Box(Modifier.landmark(Landmark.DrawingHistory)) {
@@ -234,6 +257,7 @@ fun EditableCanvas(
                     canRedo = history.canRedo,
                     onUndo = { applyChange(history.undo()) },
                     onRedo = { applyChange(history.redo()) },
+                    undoModifier = Modifier.landmark(Landmark.DrawingMove.takeIf { move == DrawingMove.Undo }),
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -249,6 +273,8 @@ private fun Content(
     brush: PixelBrush,
     sprite: Sprite,
     onionSkin: Sprite?,
+    target: Sprite?,
+    move: DrawingMove?,
     draft: MutableSpriteDraft,
     boundsState: MutableState<SpriteBounds>,
     panState: MutableState<Offset>,
@@ -260,6 +286,7 @@ private fun Content(
     val isBlank = sprite.isFullyTransparent()
     val landmark = when (selectedTool) {
         SpriteEditorTool.Select -> Landmark.SelectionCanvas(isBlank)
+        SpriteEditorTool.Resize -> Landmark.ResizeCanvas
         else -> Landmark.DrawingCanvas(isBlank)
     }
     Box(
@@ -274,25 +301,29 @@ private fun Content(
             sprite = sprite,
             cropToSprite = selectedTool != SpriteEditorTool.Resize,
         )
-        onionSkin?.let {
+        (target ?: onionSkin)?.let {
             OnionSkinCanvas(onionSkin = it, sprite = sprite, pan = panState.value, zoom = zoomState.value)
         }
         when (selectedTool) {
-            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> SpriteCanvas(
-                selectedTool = selectedTool,
-                selectedColor = selectedColor,
-                brush = brush,
-                draft = draft,
-                commit = commit,
-                panState = panState,
-                zoomState = zoomState,
-            )
+            SpriteEditorTool.Pen, SpriteEditorTool.Bucket -> {
+                SpriteCanvas(
+                    selectedTool = selectedTool,
+                    selectedColor = selectedColor,
+                    brush = brush,
+                    draft = draft,
+                    commit = commit,
+                    panState = panState,
+                    zoomState = zoomState,
+                )
+                target?.let { MistakesCanvas(draft, it, pan = panState.value, zoom = zoomState.value) }
+            }
 
             SpriteEditorTool.Select -> SelectionCanvas(
                 sprite = sprite,
                 selectionState = selectionState,
                 panState = panState,
                 zoomState = zoomState,
+                destination = (move as? DrawingMove.Carry)?.destination,
                 commit = commit,
             )
 
@@ -301,10 +332,12 @@ private fun Content(
                 boundsState,
                 panState,
                 zoomState,
+                goal = (move as? DrawingMove.Stretch)?.goal,
             )
 
             SpriteEditorTool.Position -> Unit
         }
+        move?.let { DrawingMoveLandmarks(it, sprite, pan = panState.value, zoom = zoomState.value) }
     }
 }
 

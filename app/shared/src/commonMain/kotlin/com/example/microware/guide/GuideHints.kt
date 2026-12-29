@@ -84,6 +84,17 @@ internal fun DrawScope.drawScribbleHint(target: Rect, t: Float) {
     drawHand(target.center + swing, pressed = true)
 }
 
+/** Moves two fingers over the [target], together to zoom [out] or else apart. */
+internal fun DrawScope.drawPinchHint(target: Rect, t: Float, out: Boolean) {
+    val travelled = EaseInOut.transform(((t - .2f) / .6f).coerceIn(0f, 1f))
+    val spread = if (out) 1f - travelled else travelled
+    val reach = Offset(0f, 16.dp.toPx() + 48.dp.toPx() * spread)
+    val pressed = t in .15f..<.85f
+    drawHand(target.center + reach, pressed)
+    val upper = target.center - reach
+    rotate(180f, pivot = upper) { drawHand(upper, pressed) }
+}
+
 private fun DrawScope.drawHand(tip: Offset, pressed: Boolean) {
     val hand = Size(HandSize.toPx(), HandSize.toPx())
     val origin = tip - Offset(hand.width * Fingertip.x, hand.height * Fingertip.y)

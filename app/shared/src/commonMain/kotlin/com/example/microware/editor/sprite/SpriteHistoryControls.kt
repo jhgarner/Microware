@@ -24,11 +24,12 @@ internal fun SpriteHistoryControls(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    undoModifier: Modifier = Modifier,
 ) {
     AlongToolbar {
         IconButton(
             description = "Undo",
-            modifier = Modifier.size(56.dp),
+            modifier = undoModifier.size(56.dp),
             enabled = canUndo,
             onClick = onUndo,
         ) { progress -> drawHistoryArrow(redo = false, progress = progress) }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
+import com.example.microware.editor.sprite.goal.snappedTo
 import com.example.microware.game.sprite.MaxSpriteHeight
 import com.example.microware.game.sprite.MaxSpriteWidth
 import com.example.microware.game.sprite.Sprite
@@ -28,16 +29,19 @@ import com.example.microware.ui.gestures.racing
 import com.example.microware.ui.gestures.sequence
 import kotlin.math.roundToInt
 
+/** Resizes [sprite] by its edges, which snap to those of the [goal] if there is one. */
 @Composable
 fun SpriteResizeCanvas(
     sprite: Sprite,
     boundsState: MutableState<SpriteBounds>,
     panState: MutableState<Offset>,
     zoomState: MutableState<Float>,
+    goal: SpriteBounds?,
 ) {
     var pan by panState
     var zoom by zoomState
     val currentBounds = rememberUpdatedState(boundsState.value)
+    val currentGoal by rememberUpdatedState(goal)
     val imagePaint = remember {
         Paint().apply { filterQuality = FilterQuality.None }
     }
@@ -55,6 +59,7 @@ fun SpriteResizeCanvas(
                         val initial = expectDown()
                         val startGeometry = geometry()
                         val startBounds = currentBounds.value
+                        val magnet = currentGoal
                         val handle = startGeometry.handleAt(initial.position, startBounds, 20.dp.toPx())
                             ?: unexpected(initial)
                         followDrag(initial) { change ->
@@ -62,7 +67,8 @@ fun SpriteResizeCanvas(
                             val delta = change.position - initial.position
                             val columns = (delta.x / startGeometry.cellSize).roundToInt()
                             val rows = (delta.y / startGeometry.cellSize).roundToInt()
-                            boundsState.value = startBounds.moved(handle, columns, rows)
+                            val moved = startBounds.moved(handle, columns, rows)
+                            boundsState.value = magnet?.let(moved::snappedTo) ?: moved
                         }
                     }
                     sequence {
@@ -74,6 +80,7 @@ fun SpriteResizeCanvas(
         val geometry = spriteGeometry(size, sprite, pan, zoom)
         drawPixels(sprite.bitmap, geometry, imagePaint)
         drawResizeOverlay(boundsState.value, geometry)
+        goal?.let { drawBoundsFrame(it, geometry, Palette.Yellow.color) }
     }
 }
 

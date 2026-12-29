@@ -26,6 +26,7 @@ import com.example.microware.editor.sprite.SpriteGeometry
 import com.example.microware.editor.sprite.drawBoundsFrame
 import com.example.microware.editor.sprite.drawPixels
 import com.example.microware.editor.sprite.followPinchZoom
+import com.example.microware.editor.sprite.goal.isNear
 import com.example.microware.editor.sprite.handleAt
 import com.example.microware.editor.sprite.moved
 import com.example.microware.editor.sprite.spriteGeometry
@@ -36,17 +37,20 @@ import com.example.microware.ui.gestures.sequence
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+/** Selects and moves pixels. Any that are moved near the [destination], if there is one, snap to it. */
 @Composable
 internal fun SelectionCanvas(
     sprite: Sprite,
     selectionState: MutableState<FloatingSelection?>,
     panState: MutableState<Offset>,
     zoomState: MutableState<Float>,
+    destination: Cell?,
     commit: (Sprite) -> Unit,
 ) {
     var selection by selectionState
     var pendingBounds by remember { mutableStateOf<SpriteBounds?>(null) }
     val currentSprite by rememberUpdatedState(sprite)
+    val currentDestination by rememberUpdatedState(destination)
     val currentCommit by rememberUpdatedState(commit)
     val frameColor by animateColorAsState(
         if (selection?.isCopied == true) Palette.Yellow.color else Color.White,
@@ -90,11 +94,12 @@ internal fun SelectionCanvas(
                         val start = selection
                             ?.takeIf { startGeometry.cellAt(initial.position) in it.bounds }
                             ?: unexpected(initial)
+                        val magnet = currentDestination
                         var moved = start
                         followStroke(initial) { change ->
                             change.consume()
                             val delta = startGeometry.cellDelta(initial.position, change.position)
-                            moved = start.movedBy(delta.row, delta.col)
+                            moved = start.movedBy(delta.row, delta.col).snappedTo(magnet)
                             selection = moved
                         }
                         currentCommit(moved.composite())
@@ -137,6 +142,9 @@ internal fun SelectionCanvas(
         (pendingBounds ?: selection?.bounds)?.let { drawBoundsFrame(it, geometry, frameColor) }
     }
 }
+
+private fun FloatingSelection.snappedTo(destination: Cell?) =
+    if (destination != null && position.isNear(destination)) copy(position = destination) else this
 
 /** How many whole rows and columns a finger travelled, rounded to the nearest cell. */
 private fun SpriteGeometry.cellDelta(start: Offset, end: Offset): Cell {

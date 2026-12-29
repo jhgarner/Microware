@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A touch in progress that the guide let through, and the cue it [follows], if any. */
@@ -86,6 +88,7 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
     Canvas(modifier) { drawFocus(focus, nudge()) }
 
     if (touch?.follows == cue) return
+    if (cue is Cue.Trace && !rememberIsHesitating(touch)) return
     key(cue) {
         val time by rememberInfiniteTransition().animateFloat(
             initialValue = 0f,
@@ -97,6 +100,12 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
                 cue is Cue.Drag -> guide.boundsOf(cue.end, surface)?.let { end ->
                     drawDragHint(from = target.center, to = end.center, time, cue.holds)
                 }
+                cue is Cue.Trace -> {
+                    val from = guide.boundsOf(cue.from, surface)
+                    val to = guide.boundsOf(cue.to, surface)
+                    if (from != null && to != null) drawDragHint(from.center, to.center, time)
+                }
+                cue is Cue.Pinch -> drawPinchHint(target, time, cue.out)
                 cue is Cue.Scribble -> drawScribbleHint(target, time)
                 cue is Cue.Slide -> guide.boundsOf(cue.end, surface)?.let { end ->
                     drawDragHint(from = target.slideStart, to = end.center, time)
@@ -107,9 +116,21 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
     }
 }
 
+/** Whether it has been a moment since the last [touch], so that hints stay out of the way of drawing. */
+@Composable
+private fun rememberIsHesitating(touch: GuidedTouch?): Boolean {
+    val hesitating by produceState(initialValue = false, touch) {
+        value = false
+        delay(HesitationMillis)
+        value = true
+    }
+    return hesitating
+}
+
 private const val Dimness = .6f
 private const val DimnessWhileDragging = .2f
 private const val HintDurationMillis = 1800
+private const val HesitationMillis = 1200L
 
 /** Swallows every touch that begins somewhere the guide isn't using, telling [onRefused]. */
 private fun Modifier.holdingBackTouches(guide: Guide, surface: GuideSurfaceState, onRefused: () -> Unit) =

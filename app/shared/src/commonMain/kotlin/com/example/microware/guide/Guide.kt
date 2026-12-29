@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.example.microware.editor.sprite.goal.DrawingGoal
 import com.example.microware.game.sprite.Sprite
 
 /** A gesture to make next. */
@@ -27,6 +28,13 @@ sealed interface Cue {
         val tools: Set<Landmark>,
     ) : Cue
 
+    /** Draws a line on the canvas at the [start], going [from] one place on it [to] another. */
+    data class Trace(override val start: Landmark, val from: Landmark, val to: Landmark) : Cue {
+        override val landmarks = setOf(start, from, to)
+    }
+
+    /** Zooms with two fingers at the [start], which come together to zoom [out]. */
+    data class Pinch(override val start: Landmark, val out: Boolean) : Cue
 
     /** Drags along a slider to the [end] on its track. */
     data class Slide(override val start: Landmark, val end: Landmark) : Cue {
@@ -52,7 +60,8 @@ sealed interface Cue {
  * to follow, so someone who strays, such as by going back, is led on from wherever they end up.
  *
  * Anything [free] can be used whenever it is on screen. A [sketch] shows what to draw, and a
- * [dropArea] shows where in the world to put it. A [sliderGoal] is what to set a slider to.
+ * [dropArea] shows where in the world to put it. A [sliderGoal] is what to set a slider to, and
+ * a [drawing] is a picture that has to be drawn exactly.
  */
 data class Step(
     val route: List<Cue>,
@@ -60,6 +69,7 @@ data class Step(
     val sketch: Sprite? = null,
     val dropArea: Rect? = null,
     val sliderGoal: IntRange? = null,
+    val drawing: DrawingGoal? = null,
 ) {
     fun leadsTo(landmark: Landmark): Boolean = route.any { landmark in it.landmarks }
 }

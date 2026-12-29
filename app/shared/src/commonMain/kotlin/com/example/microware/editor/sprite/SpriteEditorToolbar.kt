@@ -10,10 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,6 +61,7 @@ fun StackScope.SpriteToolPicker(
     selectedTool: SpriteEditorTool,
     onSelectTool: (SpriteEditorTool) -> Unit,
     tools: List<SpriteEditorTool> = SpriteEditorTool.entries,
+    suggestedTool: SpriteEditorTool? = null,
 ) {
     AlongToolbar(Modifier.fillBreadth()) {
         for (tool in tools) {
@@ -70,7 +75,9 @@ fun StackScope.SpriteToolPicker(
                 },
                 selected = selectedTool == tool,
                 onClick = { onSelectTool(tool) },
-                modifier = Modifier.landmark(Landmark.DrawingTool(tool)),
+                modifier = Modifier
+                    .landmark(Landmark.DrawingTool(tool))
+                    .landmark(Landmark.DrawingMove.takeIf { tool == suggestedTool }),
             ) {
                 Canvas(Modifier.fillMaxSize().padding(10.dp)) {
                     when (tool) {
@@ -145,20 +152,32 @@ fun SpriteColorPicker(
     onSelectColor: (Palette) -> Unit,
     modifier: Modifier = Modifier,
     bleed: EndRoom = EndRoom(),
+    suggestedColor: Palette? = null,
 ) {
     PeekingBar(Palette.entries, itemSize = 48.dp, modifier, bleed) { color ->
-        ColorPickerButton(color, selectedColor == color) {
+        ColorPickerButton(color, selectedColor == color, isSuggested = suggestedColor == color) {
             onSelectColor(color)
         }
     }
 }
 
+/** Nothing can scroll before it has been laid out, which happens by the end of the current frame. */
+private suspend fun awaitFirstLayout() = withFrameNanos {}
+
 @Composable
 private fun ColorPickerButton(
     color: Palette,
     isSelected: Boolean,
+    isSuggested: Boolean,
     onClick: () -> Unit,
 ) {
+    val scroller = remember { BringIntoViewRequester() }
+    LaunchedEffect(isSuggested) {
+        if (isSuggested) {
+            awaitFirstLayout()
+            scroller.bringIntoView()
+        }
+    }
     val clearBrush = if (color == Palette.Clear) {
         val tileSize = with(LocalDensity.current) { TransparentTileSizeDp.dp.roundToPx() }
         remember(tileSize) { tiled(scaled(transparent, tileSize, tileSize)) }
@@ -168,7 +187,11 @@ private fun ColorPickerButton(
 
     Button(
         onClick = onClick,
-        modifier = Modifier.padding(4.dp).size(40.dp),
+        modifier = Modifier
+            .bringIntoViewRequester(scroller)
+            .padding(4.dp)
+            .size(40.dp)
+            .landmark(Landmark.DrawingMove.takeIf { isSuggested }),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (color == Palette.Clear) Color.Transparent else color.color,
             contentColor = color.color,
@@ -188,6 +211,7 @@ fun StackScope.ResizeOptions(
     canReset: Boolean,
     onReset: () -> Unit,
     onConfirm: () -> Unit,
+    confirmModifier: Modifier = Modifier,
 ) {
     AlongToolbar(Modifier.fillBreadth()) {
         IconButton(
@@ -198,7 +222,7 @@ fun StackScope.ResizeOptions(
         ) { drawResetSizeIcon(it) }
         IconButton(
             description = "Confirm size",
-            modifier = Modifier.size(56.dp),
+            modifier = confirmModifier.size(56.dp),
             enabled = canReset,
             onClick = onConfirm,
         ) { drawCheckIcon() }

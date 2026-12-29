@@ -30,6 +30,16 @@ sealed interface Landmark {
 
     /** Takes the place of the [DrawingCanvas] while the tool in hand selects instead of draws. */
     data class SelectionCanvas(val isBlank: Boolean) : Landmark
+    data object ResizeCanvas : Landmark
+
+    /** Whatever gets a drawing closer to its goal: a button, or else a place on the canvas. */
+    data object DrawingMove : Landmark
+
+    /** Where a drag that begins at the [DrawingMove] has to go. */
+    data object StrokeEnd : Landmark
+
+    /** What to pinch while a drawing's canvas shows too much, or too little if it has to zoom [out]. */
+    data class PinchArea(val out: Boolean) : Landmark
     data class DrawingTool(val tool: SpriteEditorTool) : Landmark
     data object DrawingOptions : Landmark
     data object DrawingHistory : Landmark

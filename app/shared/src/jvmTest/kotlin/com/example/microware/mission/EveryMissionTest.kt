@@ -1,26 +1,14 @@
 package com.example.microware.mission
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.example.microware.Palette
 import com.example.microware.editor.GameEditorPage
 import com.example.microware.editor.sprite.SpriteEditorTool
 import com.example.microware.game.model.Game
@@ -30,19 +18,12 @@ import com.example.microware.game.sprite.Sprite
 import com.example.microware.guide.Cue
 import com.example.microware.guide.Landmark
 import com.example.microware.guide.slideStart
-import com.example.microware.ui.components.DrawerLayer
-import com.example.microware.ui.components.LocalDrawerLayer
-import com.example.microware.ui.layout.Insets
-import com.example.microware.ui.layout.LocalInsets
-import com.example.microware.ui.layout.LocalToolbarSide
-import com.example.microware.ui.layout.ToolbarSide
-import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import org.junit.Rule
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -60,32 +41,21 @@ class EveryMissionLandscapeTest(missionId: String) : EveryMissionTest(
  * Each screen shape has a class of its own because Gradle only runs separate classes in parallel.
  */
 @RunWith(Parameterized::class)
-abstract class EveryMissionTest(private val case: Case) {
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    class Case(missionId: String, val size: DpSize, val insets: WindowInsets) {
-        val mission = Missions.single { it.id == missionId }
-        val side = ToolbarSide.of(size.width, size.height)
-        override fun toString() = "${mission.id} $side"
-    }
-
+abstract class EveryMissionTest(case: Case) : GuidedMissionTest(case) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun missionIds() = Missions.map { it.id }
     }
 
-    private val build = MissionBuild(case.mission)
-
     @Test
     fun followingTheGuideFinishesTheGame() {
         showEditor()
 
         val done = Cue.Tap(Landmark.EditorTab(GameEditorPage.Play))
-        repeat(80) { count ->
+        repeat(150) { count ->
             composeRule.waitForIdle()
-            val number = count.toString().padStart(2, '0')
+            val number = count.toString().padStart(3, '0')
             shoot(number)
             val cue = build.guide.cue ?: fail("Nothing on screen leads on to ${build.guide.step.route}")
             if (cue == done) {
@@ -106,6 +76,7 @@ abstract class EveryMissionTest(private val case: Case) {
             Landmark.DrawingTool(SpriteEditorTool.Pen),
             given = Landmark.SelectionCanvas(isBlank = true),
         )
+        assumeTrue("everything is drawn exactly", case.mission !== SunMission)
         showEditor()
         composeRule.waitForIdle()
         while (build.guide.cue !is Cue.Scribble) followCue()
@@ -134,6 +105,7 @@ abstract class EveryMissionTest(private val case: Case) {
     /** Zooming and sliding can go wrong in every way, but never for good. */
     @Test
     fun unreasonableSpeedsLeadBackToReasonableOnes() {
+        assumeTrue("nothing has a speed", case.mission !== SunMission)
         showEditor()
         composeRule.waitForIdle()
         while (build.guide.cue !is Cue.Slide) followCue()
@@ -175,93 +147,10 @@ abstract class EveryMissionTest(private val case: Case) {
     @Test
     fun exampleCanBeWon() = assertWinnable(case.mission.example)
 
-    private fun showEditor() {
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInsets provides Insets(case.insets, LocalDensity.current),
-                LocalDrawerLayer provides DrawerLayer(),
-                LocalToolbarSide provides case.side,
-            ) {
-                BoxWithConstraints(Modifier.size(case.size).background(Palette.OffWhite.color)) {
-                    GuidedEditor(build, onWin = {}, onExit = {})
-                }
-            }
-        }
-    }
-
     /** What the player has drawn, apart from what the mission began with. */
     private fun drawings(): List<Sprite> =
         build.game.world.objects.map { it.sprite }.filterNot { it.isFullyTransparent() } -
             case.mission.start.world.objects.map { it.sprite }.toSet()
-
-    private fun shoot(name: String) {
-        composeRule.onAllNodes(isRoot()).onLast()
-            .captureRoboImage("build/outputs/roborazzi/missions/${case}_$name.png")
-    }
-
-    private fun tap(landmark: Landmark) {
-        val target = boundsOf(landmark).center
-        touch { click(target) }
-        composeRule.waitForIdle()
-    }
-
-    private fun followCue() {
-        follow(checkNotNull(build.guide.cue))
-        composeRule.waitForIdle()
-    }
-
-    private fun follow(cue: Cue) {
-        val start = boundsOf(cue.start)
-        when (cue) {
-            is Cue.Tap -> touch { click(start.center) }
-            is Cue.Scribble -> touch { swipe(start.center, start.center + Offset(40f, 20f)) }
-            is Cue.Slide -> slideTo(boundsOf(cue.end).centerRight - Offset(1f, 0f))
-            is Cue.Drag -> drag(cue)
-            is Cue.Play -> fail("Nothing asked to play yet")
-        }
-    }
-
-    /** Drags to where the guide leads, which it has to stick to along the way. */
-    private fun drag(cue: Cue.Drag) {
-        val start = boundsOf(cue.start).center
-        val end = boundsOf(cue.end).center
-        touch {
-            down(start)
-            moveTo(lerp(start, end, .25f))
-        }
-        composeRule.waitForIdle()
-        assertEquals(cue, build.guide.cue, "the guide changed its mind")
-        touch {
-            moveTo(lerp(start, end, .5f))
-            moveTo(end)
-        }
-        composeRule.waitForIdle()
-        if (cue.holds) dropWhereHoldingLed()
-        touch { up() }
-    }
-
-    private fun dropWhereHoldingLed() {
-        shoot("held")
-        val next = build.guide.cue as? Cue.Drag ?: fail("Holding led to ${build.guide.cue}")
-        val destination = boundsOf(next.end).center
-        touch { moveTo(destination) }
-        composeRule.waitForIdle()
-    }
-
-    private fun slideTo(end: Offset) {
-        val slider = boundsOf(Landmark.SpeedSlider)
-        touch { swipe(slider.slideStart, end) }
-        composeRule.waitForIdle()
-    }
-
-    private fun boundsOf(landmark: Landmark): Rect {
-        val place = checkNotNull(build.guide.placeOf(landmark))
-        return place.bounds.translate(place.surface.coordinates.localToRoot(Offset.Zero))
-    }
-
-    private fun touch(gesture: TouchInjectionScope.() -> Unit) {
-        composeRule.onAllNodes(isRoot()).onLast().performTouchInput(gesture)
-    }
 
     /** Tries one touch on one object at a time, and asks for half a second in which the right one wins. */
     private fun assertWinnable(game: Game) {

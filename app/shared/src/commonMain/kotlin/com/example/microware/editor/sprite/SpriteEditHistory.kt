@@ -33,6 +33,9 @@ internal class SpriteEditHistory(initial: Sprite) {
     val canUndo: Boolean get() = canUndoState.value
     val canRedo: Boolean get() = canRedoState.value
 
+    /** Every sprite that can still be undone to. */
+    val past: List<Sprite> get() = undoStack.map { it.before.sprite }
+
     fun record(sprite: Sprite, resize: SpriteResizeChange? = null): Boolean {
         if (sprite == current && resize == null) return false
 
