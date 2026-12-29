@@ -9,3 +9,5 @@ enum class AdminMode { Unavailable, Off, On }
 
 /** Kept in memory only, so every session starts with admin mode off. */
 var adminMode by mutableStateOf(AdminMode.Unavailable)
+
+val isAdmin: Boolean get() = adminMode != AdminMode.Unavailable

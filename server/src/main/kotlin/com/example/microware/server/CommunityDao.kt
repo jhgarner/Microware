@@ -22,8 +22,10 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 
 internal object CommunityDao {
+    /** Only admins and those already in a community may create one. */
     fun createCommunity(caller: Caller): EntityID<Long> {
-        val userId = Users.requester(caller).id
+        val requester = Users.requester(caller)
+        require(requester.isInAnyCommunity() || Users.isAdmin(caller)) { "Join a community before creating one" }
         val avatarSprite = Sprite(32, 32, ByteArray(640))
         val bannerSprite = Sprite(128, 32, ByteArray(2560))
         val communityId = Tables.Community.insertAndGetId {
@@ -32,7 +34,7 @@ internal object CommunityDao {
             it[banner] = Sprites.intern(bannerSprite)
         }
         Tables.CommunityUserJoin.insert {
-            it[user] = userId
+            it[user] = requester.id
             it[community] = communityId
             it[owner] = true
         }

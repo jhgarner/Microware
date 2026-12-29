@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import com.example.microware.createCommunity
 import com.example.microware.getCommunityMetadata
+import com.example.microware.isAdmin
 import com.example.microware.joinCommunity
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.Grid
@@ -33,6 +34,8 @@ import com.example.microware.ui.components.LoadingContent
 import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.dragObserver
 import com.example.microware.updateCommunity
+import com.example.microware.util.Loadable
+import com.example.microware.util.getOrElse
 import com.example.microware.util.insetPadding
 import com.example.microware.util.produceLoadable
 import io.ktor.http.HttpStatusCode
@@ -51,6 +54,9 @@ fun Communities(onBack: () -> Unit) {
     val communities = produceLoadable(refresh) {
         getCommunityMetadata().map { it.toCommunityDraft() }
     }
+    val inNoCommunities = communities == Loadable.Loaded(emptyList<CommunityDraft>())
+    val canCreate = isAdmin || communities.getOrElse(emptyList()).isNotEmpty()
+    val openNewCommunity = { panel += listOf(CommunityPanel.Edit(newCommunityDraft())) }
     fun goBack() {
         if (panel.isEmpty()) onBack() else panel = panel.dropLast(1)
     }
@@ -62,7 +68,7 @@ fun Communities(onBack: () -> Unit) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
     ) {
-        when (val currentPanel = panel.lastOrNull()) {
+        when (val currentPanel = panel.lastOrNull() ?: CommunityPanel.Join.takeIf { inNoCommunities }) {
             null -> {
                 val dragController = remember { DragController<CommunityDraft>() }
                 Box(Modifier.dragObserver(dragController)) {
@@ -118,7 +124,7 @@ fun Communities(onBack: () -> Unit) {
                             if (joined) panel = listOf()
                             joined
                         },
-                        onCreate = { panel += listOf(CommunityPanel.Edit(newCommunityDraft())) },
+                        onCreate = openNewCommunity.takeIf { canCreate },
                     )
                 }
                 HiddenToolbar()

@@ -21,7 +21,7 @@ class JoinCommunityTest {
     private val code = DurableId(123456789L)
     private val attempts = mutableListOf<DurableId>()
 
-    private fun openJoinPage(onJoin: () -> Boolean) {
+    private fun openJoinPage(onCreate: (() -> Unit)? = null, onJoin: () -> Boolean) {
         composeRule.setContent {
             CompositionLocalProvider(LocalInsets provides Insets.new()) {
                 JoinCommunity(
@@ -29,7 +29,7 @@ class JoinCommunityTest {
                         attempts += it
                         onJoin()
                     },
-                    onCreate = {},
+                    onCreate = onCreate,
                 )
             }
         }
@@ -42,6 +42,20 @@ class JoinCommunityTest {
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.onNodeWithContentDescription("Join community").performClick()
         composeRule.mainClock.advanceTimeBy(1000)
+    }
+
+    @Test
+    fun offersToCreateACommunityWhenAllowed() {
+        openJoinPage(onCreate = {}) { true }
+
+        composeRule.onNodeWithContentDescription("Create a community").assertExists()
+    }
+
+    @Test
+    fun hidesTheCreateButtonWhenNotAllowed() {
+        openJoinPage(onCreate = null) { true }
+
+        composeRule.onNodeWithContentDescription("Create a community").assertDoesNotExist()
     }
 
     @Test

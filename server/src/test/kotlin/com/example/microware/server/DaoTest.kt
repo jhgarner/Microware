@@ -26,6 +26,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -38,7 +39,7 @@ class DaoTest {
         val user = caller()
         val (communityId, experienceId) = transaction {
             SchemaUtils.create(*gameTables)
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             communityId to ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -76,7 +77,7 @@ class DaoTest {
             )
 
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val defaultFlags = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -161,7 +162,7 @@ class DaoTest {
 
             val owner = caller()
             val member = caller()
-            val communityId = CommunityDao.createCommunity(owner).value
+            val communityId = createCommunityAsAdmin(owner).value
             CommunityDao.joinCommunity(member, CommunityDao.getCommunityMetadata(owner).single().code)
             assertTrue(CommunityDao.getCommunityMetadata(owner).single().owned)
             assertFalse(CommunityDao.getCommunityMetadata(member).single().owned)
@@ -196,7 +197,7 @@ class DaoTest {
             val admin = caller()
             val adminMode = admin.copy(adminMode = true)
             Tables.Admin.insert { it[user] = Users.createUser(admin.uuid) }
-            val communityId = CommunityDao.createCommunity(owner).value
+            val communityId = createCommunityAsAdmin(owner).value
             val hidden = ExperienceDao.saveExperienceMetadata(
                 owner,
                 SaveExperienceMetadata(null, communityId, banner(), playable = false),
@@ -227,7 +228,7 @@ class DaoTest {
             SchemaUtils.create(*gameTables)
             val owner = caller()
             val member = caller()
-            val communityId = CommunityDao.createCommunity(owner).value
+            val communityId = createCommunityAsAdmin(owner).value
             val code = Tables.Community.select(Tables.Community.durableId).first()[Tables.Community.durableId]
             CommunityDao.joinCommunity(member, code)
             val playable = ExperienceDao.saveExperienceMetadata(owner, SaveExperienceMetadata(null, communityId, banner())).value
@@ -271,7 +272,7 @@ class DaoTest {
             val member = caller()
             val admin = caller(adminMode = true)
             Tables.Admin.insert { it[user] = Users.createUser(admin.uuid) }
-            val communityId = CommunityDao.createCommunity(founder).value
+            val communityId = createCommunityAsAdmin(founder).value
             val code = CommunityDao.getCommunityMetadata(founder).single().code
             CommunityDao.joinCommunity(member, code)
             CommunityDao.joinCommunity(admin, code)
@@ -325,6 +326,24 @@ class DaoTest {
     }
 
     @Test
+    fun onlyAdminsAndMembersOfACommunityMayCreateOne() {
+        connectToDatabase()
+        transaction {
+            SchemaUtils.create(Tables.Admin, *gameTables)
+            val admin = caller()
+            val user = caller()
+            Tables.Admin.insert { it[this.user] = Users.createUser(admin.uuid) }
+
+            CommunityDao.createCommunity(admin)
+            assertFailsWith<IllegalArgumentException> { CommunityDao.createCommunity(user) }
+
+            CommunityDao.joinCommunity(user, CommunityDao.getCommunityMetadata(admin).single().code)
+            CommunityDao.createCommunity(user)
+            assertEquals(2, CommunityDao.getCommunityMetadata(user).size)
+        }
+    }
+
+    @Test
     fun onlyAdminsMayUseAdminMode() {
         connectToDatabase()
         transaction {
@@ -345,7 +364,7 @@ class DaoTest {
 
             val user = caller()
             val impostor = user.copy(secret = "guess")
-            CommunityDao.createCommunity(user)
+            createCommunityAsAdmin(user)
 
             assertFailsWith<IllegalArgumentException> { CommunityDao.getCommunityMetadata(impostor) }
             assertEquals(1, CommunityDao.getCommunityMetadata(user).size)
@@ -361,7 +380,7 @@ class DaoTest {
             val uuid = Uuid.random()
             Users.createUser(uuid)
             val user = caller(uuid)
-            CommunityDao.createCommunity(user)
+            createCommunityAsAdmin(user)
 
             assertFailsWith<IllegalArgumentException> { CommunityDao.getCommunityMetadata(user.copy(secret = "late")) }
             assertEquals(1, CommunityDao.getCommunityMetadata(user).size)
@@ -375,7 +394,7 @@ class DaoTest {
             SchemaUtils.create(Tables.Sprite, Tables.User, Tables.Community, Tables.CommunityUserJoin)
 
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val bannerId = Tables.Community
                 .select(Tables.Community.banner)
                 .where { Tables.Community.id eq communityId }
@@ -411,7 +430,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -450,7 +469,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -494,7 +513,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -523,7 +542,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -575,7 +594,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -622,7 +641,7 @@ class DaoTest {
                 LegacyAction,
             )
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -713,8 +732,8 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val (alice, bob) = List(2) { caller() }
-            val aliceCommunity = CommunityDao.createCommunity(alice).value
-            CommunityDao.createCommunity(bob)
+            val aliceCommunity = createCommunityAsAdmin(alice).value
+            createCommunityAsAdmin(bob)
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 alice,
                 SaveExperienceMetadata(null, aliceCommunity, banner()),
@@ -747,7 +766,7 @@ class DaoTest {
         transaction {
             SchemaUtils.create(*gameTables)
             val user = caller()
-            val communityId = CommunityDao.createCommunity(user).value
+            val communityId = createCommunityAsAdmin(user).value
             val experienceId = ExperienceDao.saveExperienceMetadata(
                 user,
                 SaveExperienceMetadata(null, communityId, banner()),
@@ -984,3 +1003,10 @@ class DaoTest {
 
 private fun caller(uuid: Uuid = Uuid.random(), adminMode: Boolean = false) =
     Caller(uuid, secret = "secret of $uuid", adminMode)
+
+/** Creates a community for a [caller] who may not be in one yet, by making them an admin. */
+private fun createCommunityAsAdmin(caller: Caller): EntityID<Long> {
+    SchemaUtils.create(Tables.Admin)
+    Tables.Admin.insertIgnore { it[user] = Users.requester(caller).id }
+    return CommunityDao.createCommunity(caller)
+}

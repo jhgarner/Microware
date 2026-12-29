@@ -17,6 +17,8 @@ data class Caller(val uuid: Uuid, val secret: String, val adminMode: Boolean = f
 class Requester(val id: EntityID<Long>, private val adminMode: Boolean) {
     fun owns(owner: EntityID<Long>): Boolean = adminMode || owner == id
 
+    fun isInAnyCommunity(): Boolean = !joinedCommunities().empty()
+
     fun isMemberOf(community: Column<EntityID<Long>>): Op<Boolean> =
         community.isAmong(joinedCommunities())
 

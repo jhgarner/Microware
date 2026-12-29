@@ -39,10 +39,11 @@ import kotlin.time.Duration.Companion.seconds
 
 private enum class SubmittedType { Qr, Emoji }
 
+/** Leaves out the button for creating a community when [onCreate] is null. */
 @Composable
 fun JoinCommunity(
     onJoin: suspend (DurableId) -> Boolean,
-    onCreate: () -> Unit,
+    onCreate: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -137,12 +138,14 @@ fun JoinCommunity(
                     drawJoinCommunityIcon(it)
                 }
             }
-            IconButton(
-                description = "Create a community",
-                modifier = Modifier.size(60.dp),
-                onClick = onCreate,
-            ) {
-                drawCreateCommunityIcon(it)
+            if (onCreate != null) {
+                IconButton(
+                    description = "Create a community",
+                    modifier = Modifier.size(60.dp),
+                    onClick = onCreate,
+                ) {
+                    drawCreateCommunityIcon(it)
+                }
             }
         }
     }
