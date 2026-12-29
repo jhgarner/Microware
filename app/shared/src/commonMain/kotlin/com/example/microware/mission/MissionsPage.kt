@@ -19,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 import com.example.microware.game.model.Game
 import com.example.microware.games.GamePreview
+import com.example.microware.guide.TapHint
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.ui.components.BackButton
 import com.example.microware.ui.components.GridCell
@@ -35,11 +39,12 @@ import com.example.microware.ui.layout.insets
 
 /** Every mission to choose from, and the chosen one while it is being played. */
 @Composable
-fun MissionsPage(onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
+fun MissionsPage(suggestFirst: Boolean, onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
     var chosen by remember { mutableStateOf<Mission?>(null) }
     when (val mission = chosen) {
         null -> MissionPicker(
             missions = Missions,
+            suggested = Missions.first().takeIf { suggestFirst },
             isComplete = { it in CompletedMissions },
             onChoose = { chosen = it },
             onBack = onBack,
@@ -57,6 +62,7 @@ fun MissionsPage(onBack: () -> Unit, onSaveGame: (Game) -> Unit) {
 @Composable
 internal fun MissionPicker(
     missions: List<Mission>,
+    suggested: Mission?,
     isComplete: (Mission) -> Boolean,
     onChoose: (Mission) -> Unit,
     onBack: () -> Unit,
@@ -75,13 +81,25 @@ internal fun MissionPicker(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            for (mission in missions) MissionCard(mission, isComplete(mission)) { onChoose(mission) }
+            for (mission in missions) {
+                MissionCard(
+                    mission = mission,
+                    complete = isComplete(mission),
+                    suggested = mission == suggested,
+                    onClick = { onChoose(mission) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MissionCard(mission: Mission, complete: Boolean, onClick: () -> Unit) = Box(
+private fun MissionCard(
+    mission: Mission,
+    complete: Boolean,
+    suggested: Boolean,
+    onClick: () -> Unit,
+) = Box(
     Modifier
         .clickable(onClick = onClick)
         .semantics {
@@ -100,4 +118,8 @@ private fun MissionCard(mission: Mission, complete: Boolean, onClick: () -> Unit
                 .padding(8.dp),
         ) { drawCheckIcon() }
     }
+    if (suggested) TapHint(Modifier.matchParentSize(), target = Size::topHalf)
 }
+
+/** Leaves room for a hand beneath it. */
+private fun Size.topHalf() = Rect(Offset.Zero, copy(height = height / 2))

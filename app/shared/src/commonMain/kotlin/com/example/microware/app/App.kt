@@ -23,6 +23,7 @@ import com.example.microware.game.model.Game
 import com.example.microware.games.GamesPage
 import com.example.microware.games.store.SavedGames
 import com.example.microware.games.store.GameStore
+import com.example.microware.mission.CompletedMissions
 import com.example.microware.mission.MissionsPage
 import com.example.microware.play.PlayPage
 import com.example.microware.ui.components.Overlay
@@ -49,6 +50,7 @@ fun App() {
             }
             val publisher = remember { GamePublisher(gameStore, gameStoreScope) }
             val gameState by gameStore.state.collectAsState()
+            val isNewcomer = gameState.games.isEmpty() && CompletedMissions.isEmpty()
             fun saveCopy(game: Game) =
                 gameStore.dispatch { games -> games.adding(game.copy(dbId = null).newId()) }
             var selectedGameId by remember { mutableStateOf<Id?>(null) }
@@ -60,7 +62,7 @@ fun App() {
             ) {
                 var navigation by remember { mutableStateOf<HomeNavigation?>(null) }
                 when (navigation) {
-                    null -> Home { navigation = it }
+                    null -> Home(suggestMissions = isNewcomer) { navigation = it }
                     HomeNavigation.Editor -> {
                         val gameId = selectedGameId
                         val game = gameId?.let { id ->
@@ -92,6 +94,7 @@ fun App() {
                     )
 
                     HomeNavigation.Missions -> MissionsPage(
+                        suggestFirst = isNewcomer,
                         onBack = { navigation = null },
                         onSaveGame = ::saveCopy,
                     )

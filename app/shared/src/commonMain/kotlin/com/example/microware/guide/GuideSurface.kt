@@ -1,15 +1,10 @@
 package com.example.microware.guide
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateRectAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -90,11 +85,7 @@ private fun GuideLight(guide: Guide, surface: GuideSurfaceState, nudge: () -> Fl
     if (touch?.follows == cue) return
     if (cue is Cue.Trace && !rememberIsHesitating(touch)) return
     key(cue) {
-        val time by rememberInfiniteTransition().animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(HintDurationMillis, easing = LinearEasing)),
-        )
+        val time by rememberHintTime()
         Canvas(modifier) {
             when {
                 cue is Cue.Drag -> guide.boundsOf(cue.end, surface)?.let { end ->
@@ -129,7 +120,6 @@ private fun rememberIsHesitating(touch: GuidedTouch?): Boolean {
 
 private const val Dimness = .6f
 private const val DimnessWhileDragging = .2f
-private const val HintDurationMillis = 1800
 private const val HesitationMillis = 1200L
 
 /** Swallows every touch that begins somewhere the guide isn't using, telling [onRefused]. */

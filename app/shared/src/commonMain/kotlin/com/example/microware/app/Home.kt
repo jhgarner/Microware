@@ -40,6 +40,7 @@ import com.example.microware.community.defaultBanner
 import com.example.microware.game.sprite.Sprite.Companion.load
 import com.example.microware.getBanners
 import com.example.microware.getVersion
+import com.example.microware.guide.TapHint
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.icons.drawCommunityHomeIcon
 import com.example.microware.ui.icons.drawCreateIcon
@@ -55,7 +56,7 @@ enum class HomeNavigation { Editor, Play, Community, Missions }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Home(navigate: (HomeNavigation) -> Unit) {
+fun Home(suggestMissions: Boolean, navigate: (HomeNavigation) -> Unit) {
     var importantMessage by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     LaunchedEffect(Unit) {
         val server = attempt { getVersion() }
@@ -95,11 +96,11 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
                     onModeChange = { adminMode = it },
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
-                IconButton(
-                    description = "Missions",
-                    modifier = Modifier.align(Alignment.BottomEnd).size(64.dp),
+                MissionsButton(
+                    suggested = suggestMissions,
                     onClick = { navigate(HomeNavigation.Missions) },
-                ) { drawMissionIcon(it) }
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
             }
         },
         center = { HomeButtons(navigate, Modifier.aspectRatio(1f)) },
@@ -108,6 +109,17 @@ fun Home(navigate: (HomeNavigation) -> Unit) {
 
 private val MinBannerSize = DpSize(160.dp, 40.dp)
 private val BannerPadding = 16.dp
+
+@Composable
+private fun MissionsButton(suggested: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    Box(modifier) {
+        IconButton(
+            description = "Missions",
+            modifier = Modifier.size(64.dp),
+            onClick = onClick,
+        ) { drawMissionIcon(it) }
+        if (suggested) TapHint(Modifier.matchParentSize())
+    }
 
 @Composable
 private fun HomeButtons(navigate: (HomeNavigation) -> Unit, modifier: Modifier = Modifier) {

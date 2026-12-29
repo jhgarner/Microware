@@ -18,6 +18,8 @@ private val SavedCompletions = StoredList<String, String>(
 internal object CompletedMissions {
     private var ids by mutableStateOf(SavedCompletions.load().toSet())
 
+    fun isEmpty() = ids.isEmpty()
+
     operator fun contains(mission: Mission) = mission.id in ids
 
     fun add(mission: Mission) {
