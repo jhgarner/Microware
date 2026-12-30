@@ -1,14 +1,19 @@
 package com.example.microware.editor.logic
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.microware.editor.EditorDrawer
+import com.example.microware.editor.logic.circuit.circuitBoard
 import com.example.microware.game.events.LogicEvent
 import com.example.microware.game.events.LogicsEvent
 import com.example.microware.game.model.Logic
@@ -73,14 +78,17 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
         editor = Handle(
             onTap = { edit(null) },
             onDrop = { edit(logics.ownOrCopy(it.item)) },
+            drawerPadding = 0.dp,
         ) {
-            EditorDrawer {
-                LogicBuilder(
-                    logic = editing,
-                    usedTags = usedTags,
-                    create = ::create,
-                    update = { event -> editing?.let { update(it, event) } },
-                )
+            Box(Modifier.fillMaxSize().circuitBoard()) {
+                EditorDrawer {
+                    LogicBuilder(
+                        logic = editing,
+                        usedTags = usedTags,
+                        create = ::create,
+                        update = { event -> editing?.let { update(it, event) } },
+                    )
+                }
             }
         },
         library = libraryHandle(toolbar, library, dragController),

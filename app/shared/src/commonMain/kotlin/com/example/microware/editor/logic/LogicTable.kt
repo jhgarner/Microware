@@ -2,12 +2,16 @@ package com.example.microware.editor.logic
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +22,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.example.microware.Palette
+import com.example.microware.editor.logic.circuit.ActionCasing
+import com.example.microware.editor.logic.circuit.Flow
+import com.example.microware.editor.logic.circuit.SideAntenna
+import com.example.microware.editor.logic.circuit.TriggerCasing
+import com.example.microware.editor.logic.circuit.chip
+import com.example.microware.editor.logic.circuit.chipFootprint
+import com.example.microware.editor.logic.circuit.circuitBoard
+import com.example.microware.editor.logic.circuit.wiredTogether
 import com.example.microware.game.model.Action
 import com.example.microware.game.model.Direction
 import com.example.microware.game.model.Logic
@@ -32,7 +45,6 @@ import com.example.microware.ui.gestures.DragController
 import com.example.microware.ui.gestures.Offer
 import com.example.microware.ui.icons.LogicTagRow
 import com.example.microware.ui.icons.drawAction
-import com.example.microware.ui.icons.drawArrowIcon
 import com.example.microware.ui.icons.drawNumberIcon
 import com.example.microware.ui.icons.drawParameter
 import com.example.microware.ui.icons.drawTrigger
@@ -42,8 +54,9 @@ internal object LogicListDragSource
 internal object LogicTrashDragSource
 
 private val LogicCardHeight = 60.dp
+private val SmallChipHeight = 46.dp
 private val LoneTagSize = 24.dp
-private val GroupedTagSize = 16.dp
+private val GroupedTagSize = 14.dp
 
 internal val LogicLook = ItemLook<Logic>(
     size = { maxWidth -> DpSize(width = maxWidth - 16.dp, height = LogicCardHeight) },
@@ -72,52 +85,57 @@ internal fun BoxWithConstraintsScope.LogicTable(
     )
 }
 
+/** [logic] as a small circuit board, wired from its trigger to one action after another. */
 @Composable
 internal fun LogicCard(
     logic: Logic,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.height(LogicCardHeight),
 ) {
     Row(
         modifier = modifier
-            .padding(8.dp)
-            .semantics { contentDescription = "Drag logic item" },
+            .circuitBoard()
+            .semantics { contentDescription = "Drag logic item" }
+            .wrapContentWidth(Alignment.Start, unbounded = true)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Canvas(Modifier.size(40.dp).padding(5.dp)) {
-                drawTrigger(logic.trigger)
-            }
-            TriggerTargets(logic.trigger)
-        }
-        Canvas(Modifier.size(28.dp).padding(4.dp)) {
-            drawArrowIcon()
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                logic.actions.take(5).forEach { action ->
-                    Canvas(Modifier.size(36.dp).padding(4.dp)) {
-                        drawAction(action)
-                    }
-                    when (action) {
-                        is Action.Move -> LoneSelector(action.mover, logic.trigger)
-                        is Action.MoveTo -> MoverAndTarget(action.mover, action.target, logic.trigger)
-                        is Action.MoveWithin -> MoverAndTarget(action.mover, action.target, logic.trigger)
-                        is Action.Win -> Unit
-                        is Action.Lose -> Unit
-                    }
-                }
-            }
+        SideAntenna()
+        WiredChips(logic)
+    }
+}
+
+@Composable
+private fun WiredChips(logic: Logic) = Row(
+    modifier = Modifier.wiredTogether(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    SmallChip(TriggerCasing) {
+        Canvas(Modifier.size(28.dp).padding(1.dp)) { drawTrigger(logic.trigger) }
+        TriggerTargets(logic.trigger)
+    }
+    logic.actions.forEach { action ->
+        SmallChip(ActionCasing) {
+            Canvas(Modifier.size(28.dp).padding(1.dp)) { drawAction(action) }
+            ActionSelectors(action, logic.trigger)
         }
     }
+    if (logic.actions.isEmpty()) Box(Modifier.size(SmallChipHeight).chipFootprint(Flow.Across))
+}
+
+@Composable
+private fun SmallChip(casing: Palette, content: @Composable RowScope.() -> Unit) = Row(
+    modifier = Modifier.height(SmallChipHeight).chip(casing, Flow.Across).padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+@Composable
+private fun ActionSelectors(action: Action, trigger: Trigger) = when (action) {
+    is Action.Move -> LoneSelector(action.mover, trigger)
+    is Action.MoveTo -> MoverAndTarget(action.mover, action.target, trigger)
+    is Action.MoveWithin -> MoverAndTarget(action.mover, action.target, trigger)
+    Action.Win, Action.Lose -> Unit
 }
 
 @Composable
