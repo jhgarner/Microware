@@ -73,6 +73,7 @@ private fun BuilderPreview(initial: Logic?) {
                 usedTags = emptySet(),
                 create = { logic = Logic(it) },
                 update = { event -> logic = logic?.let(event::modifyLogic) },
+                onDebug = {},
             )
         }
     }

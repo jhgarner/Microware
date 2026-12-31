@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
@@ -25,6 +27,11 @@ import com.example.microware.editor.logic.LogicEditToolbar
 import com.example.microware.editor.logic.LogicEditorContent
 import com.example.microware.editor.logic.LogicLook
 import com.example.microware.editor.logic.rememberLogicEditorState
+import com.example.microware.editor.logic.debug.DebugChips
+import com.example.microware.editor.logic.debug.DebugStage
+import com.example.microware.editor.logic.debug.DebugToolbar
+import com.example.microware.editor.logic.debug.DebugWires
+import com.example.microware.editor.logic.debug.LogicDebugger
 import com.example.microware.editor.settings.GameSettingsEditor
 import com.example.microware.editor.world.ObjectLook
 import com.example.microware.editor.world.ObjectOrderEditor
@@ -36,6 +43,7 @@ import com.example.microware.game.events.GameEvents
 import com.example.microware.game.events.LibraryEvent
 import com.example.microware.game.model.Game
 import com.example.microware.game.model.GameResult
+import com.example.microware.game.model.Logic
 import com.example.microware.guide.Landmark
 import com.example.microware.guide.LocalGuide
 import com.example.microware.guide.landmark
@@ -46,6 +54,7 @@ import com.example.microware.library.LocalShelf
 import com.example.microware.platform.SystemBackHandler
 import com.example.microware.play.GameLoop
 import com.example.microware.ui.components.BackButton
+import com.example.microware.ui.components.DrawerSlideMillis
 import com.example.microware.ui.components.HiddenToolbar
 import com.example.microware.ui.components.IconButton
 import com.example.microware.ui.components.rememberToolbarState
@@ -57,10 +66,15 @@ import com.example.microware.ui.icons.drawPublishIcon
 import com.example.microware.ui.icons.drawSettingsIcon
 import com.example.microware.ui.icons.drawWorldIcon
 import com.example.microware.ui.layout.AlongToolbar
+import com.example.microware.ui.layout.LocalToolbarSide
 import com.example.microware.ui.layout.PagerAlongToolbar
 import com.example.microware.ui.layout.StackScope
 import com.example.microware.ui.layout.WithHeader
 import com.example.microware.ui.layout.insets
+import com.example.microware.ui.layout.slideOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class GameEditorPage { World, Objects, Logic, Settings, Play, Publish }
 
@@ -77,6 +91,8 @@ fun BoxWithConstraintsScope.GameEditor(
     val worldEditorState = rememberWorldEditorState()
     val worldToolbar = rememberToolbarState(worldEditorState.dragController)
     val logicEditorState = rememberLogicEditorState()
+    val debugger = remember { LogicDebugger() }
+    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = GameEditorPage.World.ordinal) {
         GameEditorPage.entries.size
     }
@@ -94,6 +110,14 @@ fun BoxWithConstraintsScope.GameEditor(
         if (selectedPage == GameEditorPage.Play) playSession++
         page = selectedPage
     }
+
+    fun debug(logic: Logic, from: Offset) {
+        debugger.debug(logic.id, from)
+        scope.launch {
+            delay(DrawerSlideMillis.milliseconds)
+            openPage(GameEditorPage.Play)
+        }
+    }
     SystemBackHandler(onBack = onBack)
     val activeDragController = when (toolbarPage) {
         GameEditorPage.World,
@@ -101,7 +125,8 @@ fun BoxWithConstraintsScope.GameEditor(
             -> worldEditorState.dragController
 
         GameEditorPage.Logic -> logicEditorState.dragController
-        GameEditorPage.Settings, GameEditorPage.Play, GameEditorPage.Publish -> null
+        GameEditorPage.Play -> debugger.drag
+        GameEditorPage.Settings, GameEditorPage.Publish -> null
     }
     Box(
         modifier = activeDragController?.let { Modifier.dragObserver(it) } ?: Modifier,
@@ -119,6 +144,7 @@ fun BoxWithConstraintsScope.GameEditor(
             },
         ) {
             BoxWithConstraints {
+                DebugStage(debugger, Modifier.matchParentSize().padding(insets.asPadding()))
                 PagerAlongToolbar(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -151,7 +177,8 @@ fun BoxWithConstraintsScope.GameEditor(
                                 active = page == GameEditorPage.Play,
                                 modifier = Modifier.landmark(Landmark.RunningGame).padding(insets.asPadding()),
                                 onPlayed = onPlayed,
-                            )
+                                onActivated = debugger::light,
+                            ) { player -> DebugWires(debugger, game.logics, player) }
                         }
 
                         GameEditorPage.Publish -> publish?.invoke(game)
@@ -192,9 +219,12 @@ fun BoxWithConstraintsScope.GameEditor(
                     },
                 ),
                 handler = handler,
+                onDebug = ::debug.takeIf { LocalGuide.current == null },
             )
 
-            GameEditorPage.Settings, GameEditorPage.Play, GameEditorPage.Publish ->
+            GameEditorPage.Play -> this@GameEditor.DebugToolbar(debugger)
+
+            GameEditorPage.Settings, GameEditorPage.Publish ->
                 this@GameEditor.HiddenToolbar()
         }
         this@GameEditor.OnionSkinSlot(
@@ -203,6 +233,12 @@ fun BoxWithConstraintsScope.GameEditor(
             onionSkin = worldEditorState.onionSkin,
             available = LocalGuide.current == null &&
                     (toolbarPage == GameEditorPage.World || toolbarPage == GameEditorPage.Objects),
+        )
+        val side = LocalToolbarSide.current
+        DebugChips(
+            debugger = debugger,
+            logics = game.logics,
+            slide = { pagerState.slideOf(GameEditorPage.Play.ordinal, side) },
         )
     }
 }

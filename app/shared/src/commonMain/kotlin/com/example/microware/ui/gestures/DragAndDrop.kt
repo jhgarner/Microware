@@ -187,11 +187,14 @@ private class LayoutHolder {
 }
 
 /** Places this element so the offer's grip point sits under the pointer, wherever its parent is. */
-fun Modifier.followPointer(offer: Offer<*>): Modifier = layout { measurable, constraints ->
+fun Modifier.followPointer(offer: Offer<*>): Modifier = placedInWindow(offer::topLeftFor)
+
+/** Places this element at [topLeft] in the window, given its size, wherever its parent is. */
+fun Modifier.placedInWindow(topLeft: (Size) -> Offset): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) {
         val size = Size(placeable.width.toFloat(), placeable.height.toFloat())
-        coordinates?.let { placeable.place(it.windowToLocal(offer.topLeftFor(size)).round()) }
+        coordinates?.let { placeable.place(it.windowToLocal(topLeft(size)).round()) }
     }
 }
 

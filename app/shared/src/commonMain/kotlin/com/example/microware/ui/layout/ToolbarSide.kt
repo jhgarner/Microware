@@ -26,11 +26,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import kotlin.math.abs
 
 /**
  * The side of the screen the toolbar runs along: the bottom of a tall screen, or the right of a
@@ -200,6 +202,17 @@ fun WithHeader(
         CompositionLocalProvider(LocalInsets provides insets.except(side.opposite)) {
             Box(Modifier.weight(1f).fillBreadth(), content = body)
         }
+    }
+}
+
+/** How far [page] of a [PagerAlongToolbar] has slid from the middle, or null while it is out of sight. */
+fun PagerState.slideOf(page: Int, side: ToolbarSide): Offset? {
+    val pagesAway = getOffsetDistanceInPages(page)
+    if (abs(pagesAway) >= 1f) return null
+    val distance = pagesAway * layoutInfo.pageSize
+    return when (side) {
+        ToolbarSide.Bottom -> Offset(distance, 0f)
+        ToolbarSide.Right -> Offset(0f, distance)
     }
 }
 

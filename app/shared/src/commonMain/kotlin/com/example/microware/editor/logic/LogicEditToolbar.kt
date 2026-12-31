@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.microware.editor.EditorDrawer
 import com.example.microware.editor.logic.circuit.circuitBoard
@@ -39,6 +40,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
     library: Library<Logic>,
     handler: (LogicsEvent) -> Unit,
     willBeDeleted: MutableState<Boolean>,
+    onDebug: ((Logic, from: Offset) -> Unit)? = null,
 ) {
     val toolbar = rememberToolbarState(dragController)
     var editing by remember { mutableStateOf<Logic?>(null) }
@@ -57,6 +59,13 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
         val changed = event.modifyLogic(logics.latest(logic))
         editing = changed
         logics.upserting(changed)
+    }
+
+    /** Saves [logic] first, since one that came from the library may not be in the game yet. */
+    fun debug(logic: Logic, from: Offset) {
+        update(logic) { it }
+        toolbar.close()
+        onDebug?.invoke(logic, from)
     }
 
     Toolbar(
@@ -87,6 +96,7 @@ internal fun BoxWithConstraintsScope.LogicEditToolbar(
                         usedTags = usedTags,
                         create = ::create,
                         update = { event -> editing?.let { update(it, event) } },
+                        onDebug = onDebug?.let { { from -> editing?.let { debug(it, from) } } },
                     )
                 }
             }

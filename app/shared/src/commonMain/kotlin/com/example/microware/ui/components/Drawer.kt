@@ -29,6 +29,8 @@ import com.example.microware.util.toPx
 val HandleSize = 56.dp
 val OverlayShadowElevation = 8.dp
 
+internal const val DrawerSlideMillis = 180
+
 internal const val DrawerHandleZIndex = 0.99f
 internal const val DrawerScrimZIndex = 0.98f
 internal const val DragGhostZIndex = 0.985f
@@ -46,8 +48,8 @@ internal fun BoxWithConstraintsScope.Drawer(
     contentPadding: Dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val openness by animateFloatAsState(if (open) 1f else 0f, tween(durationMillis = 180))
-    val fill by animateFloatAsState(if (fullScreen) 1f else 0f, tween(durationMillis = 180))
+    val openness by animateFloatAsState(if (open) 1f else 0f, tween(DrawerSlideMillis))
+    val fill by animateFloatAsState(if (fullScreen) 1f else 0f, tween(DrawerSlideMillis))
     val frame = toolbarFrame()
     val handleRoom = lerp(HandleSize.toPx() + frame.farInset(slot), 0f, fill)
     val opened = when (slot) {

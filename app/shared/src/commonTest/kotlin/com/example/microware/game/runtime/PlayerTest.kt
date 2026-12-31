@@ -603,6 +603,40 @@ class PlayerTest {
         assertEquals(WinState.Won, player.winState)
     }
 
+    @Test
+    fun activationsTellWhichObjectsWereInvolved() {
+        val button = LogicTag(0)
+        val ball = LogicTag(1)
+        val goal = LogicTag(2)
+        val pressed = taggedObject(button)
+        val movers = listOf(taggedObject(ball, at = Offset(5f, 0f)), taggedObject(ball, at = Offset(5f, 5f)))
+        val target = taggedObject(goal, at = Offset(9f, 9f))
+        val logic = Logic(
+            Trigger.Press(TagFilter(button)),
+            listOf(
+                Action.MoveTo(TagFilter(ball), TagFilter(goal), speed = 1),
+                Action.Move(Parameter.Tapped, Direction.E, speed = 1),
+            ),
+        )
+        val activations = mutableListOf<Activation>()
+        val player = Player(
+            logics = listOf(logic),
+            objects = listOf(pressed, taggedObject(button, at = Offset(0f, 5f)), target) + movers,
+            onActivated = activations::add,
+        )
+        assertEquals(emptyList(), activations)
+
+        player.press(Offset(.5f, .5f))
+
+        val activation = activations.single()
+        assertEquals(logic.id, activation.logic)
+        assertEquals(setOf(pressed), activation.sources)
+        assertEquals(
+            movers.map { it to target } + (pressed to null),
+            activation.effects.map { it.mover to it.target },
+        )
+    }
+
     private fun taggedObject(vararg tags: LogicTag, at: Offset = Offset.Zero) =
         ObjectState(ImageBitmap(1, 1), at, tags.toSet())
 

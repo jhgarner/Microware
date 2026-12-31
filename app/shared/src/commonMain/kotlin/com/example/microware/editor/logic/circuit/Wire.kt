@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.microware.Palette
 
-private const val SignalMillis = 900
+internal const val SignalMillis = 900
 private val WireWidth = 5.dp
 private val SignalLength = 6.dp
 
@@ -52,16 +52,21 @@ internal fun Modifier.wiredTogether(): Modifier = drawBehind {
     drawWire(trace(listOf(Offset(0f, center.y), Offset(size.width, center.y))))
 }
 
-private fun DrawScope.drawWire(route: Path) {
-    drawPath(route, Palette.Black.color, style = wireStroke(WireWidth + CircuitOutline * 2))
-    drawPath(route, Palette.Orange.color, style = wireStroke(WireWidth))
+internal fun DrawScope.drawWire(route: Path, width: Dp = WireWidth, color: Palette = Palette.Orange) {
+    drawPath(route, Palette.Black.color, style = wireStroke(width + CircuitOutline * 2))
+    drawPath(route, color.color, style = wireStroke(width))
 }
 
-private fun DrawScope.drawSignals(route: Path, clock: Float) {
+internal fun DrawScope.drawSignals(
+    route: Path,
+    clock: Float,
+    width: Dp = WireWidth,
+    color: Palette = Palette.Yellow,
+) {
     val spacing = SignalSpacing.toPx()
     val signal = SignalLength.toPx()
     val dashes = PathEffect.dashPathEffect(floatArrayOf(signal, spacing - signal), phase = (1 - clock) * spacing)
-    drawPath(route, Palette.Yellow.color, style = wireStroke(WireWidth, dashes))
+    drawPath(route, color.color, style = wireStroke(width, dashes))
 }
 
 private fun DrawScope.wireStroke(width: Dp, pattern: PathEffect? = null) =

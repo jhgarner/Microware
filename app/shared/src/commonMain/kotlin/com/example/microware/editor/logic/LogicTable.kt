@@ -110,10 +110,7 @@ private fun WiredChips(logic: Logic) = Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    SmallChip(TriggerCasing) {
-        Canvas(Modifier.size(28.dp).padding(1.dp)) { drawTrigger(logic.trigger) }
-        TriggerTargets(logic.trigger)
-    }
+    SmallTriggerChip(logic.trigger)
     logic.actions.forEach { action ->
         SmallChip(ActionCasing) {
             Canvas(Modifier.size(28.dp).padding(1.dp)) { drawAction(action) }
@@ -121,6 +118,12 @@ private fun WiredChips(logic: Logic) = Row(
         }
     }
     if (logic.actions.isEmpty()) Box(Modifier.size(SmallChipHeight).chipFootprint(Flow.Across))
+}
+
+@Composable
+internal fun SmallTriggerChip(trigger: Trigger) = SmallChip(TriggerCasing) {
+    Canvas(Modifier.size(28.dp).padding(1.dp)) { drawTrigger(trigger) }
+    TriggerTargets(trigger)
 }
 
 @Composable

@@ -22,11 +22,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.example.microware.editor.logic.circuit.Flow
 import com.example.microware.editor.logic.circuit.Wire
+import com.example.microware.editor.logic.debug.DebugButton
 import com.example.microware.editor.logic.circuit.chipFootprint
 import com.example.microware.game.events.LogicEvent
 import com.example.microware.game.model.Action
@@ -47,7 +49,8 @@ private val TriggerChipFrame = DpSize(width = 12.dp, height = 52.dp)
 
 /**
  * Edits [logic]. While there is none yet, choosing a trigger is all there is to do, which hands
- * the trigger to [create].
+ * the trigger to [create]. If it can be debugged, [onDebug] gets where in the window the button
+ * for that was.
  */
 @Composable
 internal fun LogicBuilder(
@@ -55,6 +58,7 @@ internal fun LogicBuilder(
     usedTags: Set<LogicTag>,
     create: (Trigger) -> Unit,
     update: (LogicEvent) -> Unit,
+    onDebug: ((Offset) -> Unit)? = null,
 ) = BoxWithConstraints(
     modifier = Modifier
         .fillMaxSize()
@@ -84,6 +88,7 @@ internal fun LogicBuilder(
             if (logic != null) ActionChips(logic, usedTags) { actions -> update { it.copy(actions = actions) } }
         }
     }
+    if (logic != null && onDebug != null) DebugButton(Modifier.align(Alignment.TopEnd), onDebug)
 }
 
 /** Everything that happens when [logic] is triggered, wired one after another. */

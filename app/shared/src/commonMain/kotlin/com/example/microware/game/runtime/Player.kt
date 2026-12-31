@@ -24,6 +24,7 @@ class Player(
     var timeMs: Long = 0L,
     var winState: WinState = WinState.Playing,
     private val random: Random = Random.Default,
+    private val onActivated: (Activation) -> Unit = {},
 ) {
     val durationMillis: Long = settings.deciseconds * 100L
     private val logics = logics.mapNotNull { it.playable() }
@@ -33,7 +34,11 @@ class Player(
     private var overlaps: Set<Overlap> = emptySet()
     private var fractionalElapsedMs = 0.0
 
-    constructor(game: Game, random: Random = Random.Default) : this(
+    constructor(
+        game: Game,
+        random: Random = Random.Default,
+        onActivated: (Activation) -> Unit = {},
+    ) : this(
         logics = game.logics,
         objects = game.world.objects.map { obj ->
             ObjectState(
@@ -44,6 +49,7 @@ class Player(
         },
         settings = game.settings,
         random = random,
+        onActivated = onActivated,
     )
 
     init {
@@ -134,16 +140,28 @@ class Player(
         }
     }
 
-    private fun runActions(logic: Logic, arguments: Arguments) =
-        logic.actions.forEach { runAction(it, arguments) }
+    /** The objects that set a trigger off are exactly the ones its [arguments] stand for. */
+    private fun runActions(logic: Logic, arguments: Arguments) {
+        val effects = logic.actions.flatMap { runAction(it, arguments) }
+        onActivated(Activation(logic.id, sources = arguments.values.flatten().toSet(), effects))
+    }
 
-    private fun runAction(action: Action, arguments: Arguments) {
+    private fun runAction(action: Action, arguments: Arguments): List<Effect> =
         when (action) {
-            Action.Win -> settle(WinState.Won)
-            Action.Lose -> settle(WinState.Lost)
-            is Action.Move -> for (mover in selected(action.mover, arguments)) {
+            Action.Win -> {
+                settle(WinState.Won)
+                emptyList()
+            }
+
+            Action.Lose -> {
+                settle(WinState.Lost)
+                emptyList()
+            }
+
+            is Action.Move -> selected(action.mover, arguments).map { mover ->
                 mover.velocity = dirVec(action.target) * action.speed.toFloat()
                 mover.destination = null
+                Effect(mover)
             }
 
             is Action.MoveTo -> forEachMoverAndTarget(action.mover, action.target, arguments) { mover, target ->
@@ -154,7 +172,6 @@ class Player(
                 moveWithin(mover, target.rect(), action.speed)
             }
         }
-    }
 
     /** The first win or loss stands for the rest of the game. */
     private fun settle(outcome: WinState) {
@@ -174,10 +191,14 @@ class Player(
         target: Selector,
         arguments: Arguments,
         move: (mover: ObjectState, target: ObjectState) -> Unit,
-    ) {
+    ): List<Effect> {
         val targets = selected(target, arguments)
-        if (targets.isEmpty()) return
-        for (selectedMover in selected(mover, arguments)) move(selectedMover, targets.random(random))
+        if (targets.isEmpty()) return emptyList()
+        return selected(mover, arguments).map { selectedMover ->
+            val selectedTarget = targets.random(random)
+            move(selectedMover, selectedTarget)
+            Effect(selectedMover, selectedTarget)
+        }
     }
 
     private fun moveWithin(mover: ObjectState, bounds: Rect, speed: Int?) {
